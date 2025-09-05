@@ -3,12 +3,12 @@
 
 \echo 'Inserting seed data...'
 
--- Insert demo companies
+-- Insert demo companies (example data only)
 INSERT INTO entidades (entidad, cif, direccion, telefono, email, activo) VALUES
-('MOLL MOTORS S.L.', 'B01234567', 'C/ Industrial 123, Palma', '971123456', 'info@mollmotors.es', true),
-('VALSUR TRUCK S.L.', 'B76543210', 'Pol. Industrial Sur, Sevilla', '954765432', 'contacto@valsur.es', true),
-('COMESA', 'A55667788', 'Avda. Principal 45, Madrid', '915551234', 'admin@comesa.es', true),
-('AUTOMOCION BALEAR', 'B99887766', 'C/ Comercial 78, Ibiza', '971987654', 'info@automocionbalear.es', true)
+('DEMO MOTORS S.L.', 'B01234567', 'C/ Example Street 123, City', '900123456', 'info@example.com', true),
+('EXAMPLE TRUCK S.L.', 'B76543210', 'Industrial Park, Example City', '900765432', 'contact@example.com', true),
+('SAMPLE COMPANY', 'A55667788', 'Main Avenue 45, Example', '900551234', 'admin@example.com', true),
+('TEST AUTOMOTIVE', 'B99887766', 'Commercial St 78, Test City', '900987654', 'info@example.com', true)
 ON CONFLICT (cif) DO NOTHING;
 
 -- Insert demo employees
@@ -53,10 +53,10 @@ INSERT INTO tipo_incidencias (descripcion) VALUES
 ('Otros')
 ON CONFLICT (descripcion) DO NOTHING;
 
--- Insert a demo client and contract (optional)
+-- Insert a demo client and contract (example data only)
 INSERT INTO clientes (nombre, apellido, dni, domicilio, poblacion, provincia, cp, telefono) VALUES
-('Pedro', 'Sánchez', '12345678A', 'C/ Mayor 123', 'Palma', 'Baleares', '07001', '971555666')
+('John', 'Doe', '12345678A', 'Example Street 123', 'Sample City', 'Sample Province', '07001', '900555666')
 ON CONFLICT DO NOTHING;
 
 \echo 'Seed data inserted successfully!'
-\echo 'Demo entities: 4 companies, multiple employees, 8 vehicles, incident types, and 1 demo client';
+\echo 'Demo entities: 4 example companies, multiple employees, 8 vehicles, incident types, and 1 demo client';

@@ -194,13 +194,13 @@ function renderNewContractForm() {
                         <label class="block text-sm font-medium text-gray-700 mb-2">
                             <i class="fas fa-city mr-2"></i>Población
                         </label>
-                        <input type="text" id="clientePoblacion" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Palma">
+                        <input type="text" id="clientePoblacion" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="City"">
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">
                             <i class="fas fa-map mr-2"></i>Provincia
                         </label>
-                        <input type="text" id="clienteProvincia" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Baleares">
+                        <input type="text" id="clienteProvincia" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Province">
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">

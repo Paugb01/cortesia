@@ -62,9 +62,9 @@ LEFT JOIN v_contratos_activos ca ON ca.id_vehiculo = v.id_vehiculo
 WHERE v.estado = 'disponible' AND ca.id_vehiculo IS NULL;
 
 
--- Semillas opcionales
+-- Semillas opcionales (example data only)
 INSERT INTO entidades (entidad, cif) VALUES
-('MOLL MOTORS S.L.', 'B01234567'),
-('VALSUR TRUCK S.L.', 'B76543210'),
-('COMESA', 'A55667788')
+('DEMO MOTORS S.L.', 'B01234567'),
+('EXAMPLE TRUCK S.L.', 'B76543210'),
+('SAMPLE COMPANY', 'A55667788')
 ON CONFLICT (cif) DO NOTHING;

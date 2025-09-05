@@ -71,6 +71,9 @@ python -m http.server 8080
 - `empleados` - Company employees
 - `incidencias` - Incident tracking
 
+### **Demo Data**
+⚠️ **Note**: The system includes example demo data for testing purposes. All company names, addresses, and contact information in the seed data are fictional examples only.
+
 ### **Business Logic**
 - **Vehicle Status** - Automatically managed (disponible/no disponible)
 - **Date Validation** - End date ≥ start date constraints
