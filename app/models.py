@@ -23,11 +23,9 @@ class Entidad(Base):
     id_empresa: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     entidad:    Mapped[str] = mapped_column(Text, nullable=False)
     cif:        Mapped[str] = mapped_column(Text, nullable=False, unique=True)
-    domicilio:  Mapped[str | None] = mapped_column(Text)
-    poblacion:  Mapped[str | None] = mapped_column(Text)
-    provincia:  Mapped[str | None] = mapped_column(Text)
-    cp:         Mapped[str | None] = mapped_column(Text)
+    direccion:  Mapped[str | None] = mapped_column(Text)
     telefono:   Mapped[str | None] = mapped_column(Text)
+    email:      Mapped[str | None] = mapped_column(Text)
     activo:     Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     creado_en:  Mapped[str] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
 
@@ -41,15 +39,21 @@ class Cliente(Base):
     poblacion:  Mapped[str | None] = mapped_column(Text)
     provincia:  Mapped[str | None] = mapped_column(Text)
     cp:         Mapped[str | None] = mapped_column(Text)
+    telefono:   Mapped[str | None] = mapped_column(Text)
+    email:      Mapped[str | None] = mapped_column(Text)
     creado_en:  Mapped[str] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
 
 class Empleado(Base):
     __tablename__ = "empleados"
     id_empleado: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    nombre:   Mapped[str] = mapped_column(Text, nullable=False)
-    apellido: Mapped[str | None] = mapped_column(Text)
-    puesto:   Mapped[str | None] = mapped_column(Text)
-    creado_en:Mapped[str] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
+    id_empresa:  Mapped[int] = mapped_column(ForeignKey("entidades.id_empresa"), nullable=False)
+    nombre:      Mapped[str] = mapped_column(Text, nullable=False)
+    apellido:    Mapped[str | None] = mapped_column(Text)
+    puesto:      Mapped[str | None] = mapped_column(Text)
+    activo:      Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    creado_en:   Mapped[str] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
+
+    empresa = relationship("Entidad")
 
 class Vehiculo(Base):
     __tablename__ = "vehiculos"

@@ -35,6 +35,8 @@ class ClienteIn(BaseModel):
     poblacion: str | None = None
     provincia: str | None = None
     cp: str | None = None
+    telefono: str | None = None
+    email: str | None = None
 
 class ClienteOut(ClienteIn):
     id_cliente: int
