@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
+from datetime import datetime
 
 # Handle both relative and absolute imports
 try:
@@ -198,3 +199,50 @@ def devolver(id_contrato: int, body: DevolucionUpdate, db: Session = Depends(get
         fecha_prevfin=c.fecha_prevfin,
         fecha_realfin=c.fecha_realfin,
     )
+
+@app.get("/contratos/activos")
+def listar_contratos_activos(db: Session = Depends(get_db)):
+    """Get all active contracts with detailed information"""
+    contratos_activos = db.query(models.Contrato).filter(
+        models.Contrato.fecha_realfin == None
+    ).all()
+    
+    result = []
+    for c in contratos_activos:
+        # Get related data
+        cliente = db.query(models.Cliente).filter(models.Cliente.id_cliente == c.id_cliente).first()
+        vehiculo = db.query(models.Vehiculo).filter(models.Vehiculo.id_vehiculo == c.id_vehiculo).first()
+        empresa = db.query(models.Entidad).filter(models.Entidad.id_empresa == c.id_empresa).first()
+        empleado = None
+        if c.id_empleado:
+            empleado = db.query(models.Empleado).filter(models.Empleado.id_empleado == c.id_empleado).first()
+        
+        contract_data = {
+            "id_contrato": c.id_contrato,
+            "fecha_inicio": c.fecha_inicio,
+            "fecha_prevfin": c.fecha_prevfin,
+            "cliente": {
+                "nombre": cliente.nombre,
+                "apellido": cliente.apellido,
+                "telefono": cliente.telefono,
+                "email": cliente.email
+            } if cliente else None,
+            "vehiculo": {
+                "id_vehiculo": vehiculo.id_vehiculo,
+                "modelo": vehiculo.modelo,
+                "matricula": vehiculo.matricula,
+                "marca": vehiculo.marca
+            } if vehiculo else None,
+            "empresa": {
+                "entidad": empresa.entidad
+            } if empresa else None,
+            "empleado": {
+                "nombre": empleado.nombre,
+                "apellido": empleado.apellido
+            } if empleado else None,
+            "dias_activo": (datetime.now().date() - c.fecha_inicio).days,
+            "dias_restantes": (c.fecha_prevfin - datetime.now().date()).days
+        }
+        result.append(contract_data)
+    
+    return result

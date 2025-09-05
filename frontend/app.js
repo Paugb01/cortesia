@@ -317,22 +317,222 @@ function renderNewVehicleForm() {
     `;
 }
 
-function renderActiveContracts() {
+function renderActiveContracts(contratos = []) {
+    if (!contratos || contratos.length === 0) {
+        return `
+            <div>
+                <h2 class="text-2xl font-bold mb-6 text-gray-800 flex items-center">
+                    <i class="fas fa-list-alt mr-3 text-blue-600"></i>
+                    Contratos Activos
+                </h2>
+                
+                <div class="text-center py-12">
+                    <i class="fas fa-inbox text-4xl text-gray-400 mb-4"></i>
+                    <p class="text-gray-600 text-lg mb-4">No hay contratos activos</p>
+                    <button onclick="handleCancelButton('Active Contracts View')" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg">
+                        Volver al Inicio
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
     return `
         <div>
             <h2 class="text-2xl font-bold mb-6 text-gray-800 flex items-center">
-                <i class="fas fa-list-alt mr-3 text-gray-600"></i>
+                <i class="fas fa-list-alt mr-3 text-blue-600"></i>
                 Contratos Activos
+                <span class="ml-3 bg-blue-100 text-blue-800 text-sm font-medium px-3 py-1 rounded-full">
+                    ${contratos.length} ${contratos.length === 1 ? 'contrato' : 'contratos'}
+                </span>
             </h2>
             
-            <div class="text-center py-12">
-                <i class="fas fa-clock text-4xl text-yellow-500 mb-4"></i>
-                <p class="text-gray-600">Funcionalidad próximamente disponible</p>
-                <button onclick="handleCancelButton('Active Contracts View')" class="mt-4 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg">
-                    Volver al Inicio
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                ${renderContractSummaryCards(contratos)}
+            </div>
+
+            <!-- Filters and Search -->
+            <div class="bg-gray-50 p-4 rounded-lg mb-6">
+                <div class="flex flex-wrap gap-4 items-center">
+                    <div class="flex-1 min-w-64">
+                        <input type="text" id="searchContracts" placeholder="Buscar por cliente, vehículo o empresa..." 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <select id="filterEmpresa" class="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">Todas las empresas</option>
+                        ${[...new Set(contratos.map(c => c.empresa.entidad))].map(empresa => 
+                            `<option value="${empresa}">${empresa}</option>`
+                        ).join('')}
+                    </select>
+                    <select id="filterStatus" class="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">Todos los estados</option>
+                        <option value="vence_pronto">Vence pronto (≤ 3 días)</option>
+                        <option value="vencido">Vencido</option>
+                        <option value="activo">En plazo</option>
+                    </select>
+                    <button onclick="clearContractFilters()" class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg">
+                        <i class="fas fa-times mr-1"></i> Limpiar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Contracts Table -->
+            <div class="bg-white rounded-lg shadow overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cliente</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Vehículo</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Empresa</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fechas</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Estado</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="contractsTableBody" class="bg-white divide-y divide-gray-200">
+                            ${contratos.map(contrato => renderContractRow(contrato)).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mt-6 flex flex-wrap gap-4">
+                <button onclick="handleCancelButton('Active Contracts View')" class="bg-gray-600 hover:bg-gray-700 text-white px-6 py-2 rounded-lg">
+                    <i class="fas fa-arrow-left mr-2"></i> Volver al Inicio
+                </button>
+                <button onclick="exportActiveContracts()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg">
+                    <i class="fas fa-download mr-2"></i> Exportar Lista
+                </button>
+                <button onclick="refreshActiveContracts()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg">
+                    <i class="fas fa-sync mr-2"></i> Actualizar
                 </button>
             </div>
         </div>
+    `;
+}
+
+function renderContractSummaryCards(contratos) {
+    const overdue = contratos.filter(c => c.dias_restantes < 0).length;
+    const expiringSoon = contratos.filter(c => c.dias_restantes >= 0 && c.dias_restantes <= 3).length;
+    const totalActive = contratos.length;
+
+    return `
+        <div class="bg-red-50 border-l-4 border-red-400 p-4 rounded-lg">
+            <div class="flex items-center">
+                <i class="fas fa-exclamation-triangle text-red-400 text-xl mr-3"></i>
+                <div>
+                    <p class="text-sm font-medium text-red-800">Contratos Vencidos</p>
+                    <p class="text-2xl font-bold text-red-900">${overdue}</p>
+                </div>
+            </div>
+        </div>
+        <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 rounded-lg">
+            <div class="flex items-center">
+                <i class="fas fa-clock text-yellow-400 text-xl mr-3"></i>
+                <div>
+                    <p class="text-sm font-medium text-yellow-800">Vencen Pronto (≤3 días)</p>
+                    <p class="text-2xl font-bold text-yellow-900">${expiringSoon}</p>
+                </div>
+            </div>
+        </div>
+        <div class="bg-blue-50 border-l-4 border-blue-400 p-4 rounded-lg">
+            <div class="flex items-center">
+                <i class="fas fa-handshake text-blue-400 text-xl mr-3"></i>
+                <div>
+                    <p class="text-sm font-medium text-blue-800">Total Activos</p>
+                    <p class="text-2xl font-bold text-blue-900">${totalActive}</p>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function renderContractRow(contrato) {
+    const isOverdue = contrato.dias_restantes < 0;
+    const isExpiringSoon = contrato.dias_restantes >= 0 && contrato.dias_restantes <= 3;
+    
+    let statusClass = 'bg-green-100 text-green-800';
+    let statusIcon = 'fas fa-check-circle';
+    let statusText = 'En plazo';
+    
+    if (isOverdue) {
+        statusClass = 'bg-red-100 text-red-800';
+        statusIcon = 'fas fa-exclamation-triangle';
+        statusText = `Vencido (${Math.abs(contrato.dias_restantes)} días)`;
+    } else if (isExpiringSoon) {
+        statusClass = 'bg-yellow-100 text-yellow-800';
+        statusIcon = 'fas fa-clock';
+        statusText = `Vence en ${contrato.dias_restantes} ${contrato.dias_restantes === 1 ? 'día' : 'días'}`;
+    } else {
+        statusText = `${contrato.dias_restantes} días restantes`;
+    }
+
+    const clienteName = `${contrato.cliente.nombre} ${contrato.cliente.apellido || ''}`.trim();
+    const vehicleInfo = `${contrato.vehiculo.marca || ''} ${contrato.vehiculo.modelo}`.trim();
+    const startDate = new Date(contrato.fecha_inicio).toLocaleDateString('es-ES');
+    const endDate = new Date(contrato.fecha_prevfin).toLocaleDateString('es-ES');
+
+    return `
+        <tr class="hover:bg-gray-50 contract-row" 
+            data-cliente="${clienteName.toLowerCase()}"
+            data-vehiculo="${vehicleInfo.toLowerCase()}"
+            data-empresa="${contrato.empresa.entidad.toLowerCase()}"
+            data-status="${isOverdue ? 'vencido' : isExpiringSoon ? 'vence_pronto' : 'activo'}">
+            <td class="px-6 py-4 whitespace-nowrap">
+                <div class="flex items-center">
+                    <i class="fas fa-user text-gray-400 mr-3"></i>
+                    <div>
+                        <div class="text-sm font-medium text-gray-900">${clienteName}</div>
+                        ${contrato.cliente.telefono ? `<div class="text-sm text-gray-500">${contrato.cliente.telefono}</div>` : ''}
+                    </div>
+                </div>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap">
+                <div class="flex items-center">
+                    <i class="fas fa-car text-gray-400 mr-3"></i>
+                    <div>
+                        <div class="text-sm font-medium text-gray-900">${vehicleInfo}</div>
+                        <div class="text-sm text-gray-500">${contrato.vehiculo.matricula}</div>
+                    </div>
+                </div>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap">
+                <div class="flex items-center">
+                    <i class="fas fa-building text-gray-400 mr-3"></i>
+                    <div class="text-sm text-gray-900">${contrato.empresa.entidad}</div>
+                </div>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap">
+                <div class="text-sm text-gray-900">
+                    <div><strong>Inicio:</strong> ${startDate}</div>
+                    <div><strong>Fin:</strong> ${endDate}</div>
+                    <div class="text-xs text-gray-500 mt-1">${contrato.dias_activo} días activo</div>
+                </div>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusClass}">
+                    <i class="${statusIcon} mr-1"></i>
+                    ${statusText}
+                </span>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                <button onclick="viewContractDetails(${contrato.id_contrato})" 
+                        class="text-blue-600 hover:text-blue-900 p-1" title="Ver detalles">
+                    <i class="fas fa-eye"></i>
+                </button>
+                <button onclick="returnVehicle(${contrato.id_contrato})" 
+                        class="text-green-600 hover:text-green-900 p-1" title="Devolver vehículo">
+                    <i class="fas fa-undo"></i>
+                </button>
+                <button onclick="extendContract(${contrato.id_contrato})" 
+                        class="text-yellow-600 hover:text-yellow-900 p-1" title="Extender contrato">
+                    <i class="fas fa-calendar-plus"></i>
+                </button>
+            </td>
+        </tr>
     `;
 }
 
@@ -444,7 +644,23 @@ function showActiveContracts() {
     console.log('   ↳ Previous view:', currentView);
     console.log('   ↳ Timestamp:', new Date().toLocaleString());
     currentView = 'activeContracts';
-    document.getElementById('contentArea').innerHTML = renderActiveContracts();
+    loadActiveContracts();
+}
+
+async function loadActiveContracts() {
+    try {
+        console.log('📊 [API REQUEST] Loading active contracts data...');
+        const contratos = await fetchData('/contratos/activos');
+        if (contratos) {
+            console.log('   ✅ Active contracts data loaded:', contratos.length, 'contracts');
+            document.getElementById('contentArea').innerHTML = renderActiveContracts(contratos);
+            attachActiveContractsEvents();
+        }
+    } catch (error) {
+        console.error('❌ [ERROR] Failed to load active contracts:', error);
+        document.getElementById('contentArea').innerHTML = renderActiveContracts([]);
+        showNotification('Error', 'No se pudieron cargar los contratos activos', 'error');
+    }
 }
 
 function showVehiclesDashboard() {
@@ -763,6 +979,84 @@ async function marcarVehiculoVendido(idVehiculo, matricula) {
 }
 
 // Event listeners
+// Active Contracts Functions
+function attachActiveContractsEvents() {
+    const searchInput = document.getElementById('searchContracts');
+    const empresaFilter = document.getElementById('filterEmpresa');
+    const statusFilter = document.getElementById('filterStatus');
+
+    if (searchInput) {
+        searchInput.addEventListener('input', filterActiveContracts);
+    }
+    if (empresaFilter) {
+        empresaFilter.addEventListener('change', filterActiveContracts);
+    }
+    if (statusFilter) {
+        statusFilter.addEventListener('change', filterActiveContracts);
+    }
+}
+
+function filterActiveContracts() {
+    const searchTerm = document.getElementById('searchContracts')?.value.toLowerCase() || '';
+    const empresaFilter = document.getElementById('filterEmpresa')?.value || '';
+    const statusFilter = document.getElementById('filterStatus')?.value || '';
+    
+    const rows = document.querySelectorAll('.contract-row');
+    
+    rows.forEach(row => {
+        const clienteText = row.dataset.cliente || '';
+        const vehiculoText = row.dataset.vehiculo || '';
+        const empresaText = row.dataset.empresa || '';
+        const statusText = row.dataset.status || '';
+        
+        const matchesSearch = !searchTerm || 
+            clienteText.includes(searchTerm) || 
+            vehiculoText.includes(searchTerm) || 
+            empresaText.includes(searchTerm);
+        
+        const matchesEmpresa = !empresaFilter || empresaText === empresaFilter.toLowerCase();
+        const matchesStatus = !statusFilter || statusText === statusFilter;
+        
+        const shouldShow = matchesSearch && matchesEmpresa && matchesStatus;
+        row.style.display = shouldShow ? '' : 'none';
+    });
+}
+
+function clearContractFilters() {
+    document.getElementById('searchContracts').value = '';
+    document.getElementById('filterEmpresa').value = '';
+    document.getElementById('filterStatus').value = '';
+    filterActiveContracts();
+}
+
+function refreshActiveContracts() {
+    console.log('🔄 [ACTION] Refreshing active contracts...');
+    loadActiveContracts();
+}
+
+function exportActiveContracts() {
+    console.log('📊 [ACTION] Exporting active contracts...');
+    showNotification('Info', 'Función de exportación en desarrollo', 'info');
+}
+
+function viewContractDetails(contractId) {
+    console.log('👁️ [ACTION] Viewing contract details for ID:', contractId);
+    showNotification('Info', `Ver detalles del contrato #${contractId} - En desarrollo`, 'info');
+}
+
+function returnVehicle(contractId) {
+    console.log('🔄 [ACTION] Returning vehicle for contract ID:', contractId);
+    if (confirm('¿Confirmar devolución del vehículo? Esta acción cerrará el contrato.')) {
+        // TODO: Implement vehicle return API call
+        showNotification('Success', `Devolución de vehículo (contrato #${contractId}) - En desarrollo`, 'success');
+    }
+}
+
+function extendContract(contractId) {
+    console.log('📅 [ACTION] Extending contract ID:', contractId);
+    showNotification('Info', `Extensión de contrato #${contractId} - En desarrollo`, 'info');
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     console.log('🚀 [SYSTEM START] DOM Content Loaded - Initializing Cortesía Vehicle Management System');
     console.log('   ↳ Timestamp:', new Date().toLocaleString());
