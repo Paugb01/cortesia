@@ -69,3 +69,4 @@ class ContratoOut(BaseModel):
 
 class DevolucionUpdate(BaseModel):
     fecha_realfin: date
+    kms_devolucion: int | None = None

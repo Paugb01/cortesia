@@ -531,10 +531,6 @@ function renderContractRow(contrato) {
                         class="text-green-600 hover:text-green-900 p-1" title="Devolver vehículo">
                     <i class="fas fa-undo"></i>
                 </button>
-            </td> 
-                        class="text-yellow-600 hover:text-yellow-900 p-1" title="Extender contrato">
-                    <i class="fas fa-calendar-plus"></i>
-                </button>
             </td>
         </tr>
     `;
@@ -692,23 +688,37 @@ function closeRescheduleModal() {
 
 async function confirmReturn(contractId) {
     const fechaDevolucion = document.getElementById('fechaDevolucion')?.value;
+    const kmsDevolucion = document.getElementById('kmsDevolucion')?.value;
     
     if (!fechaDevolucion) {
         showNotification('Error', 'Por favor seleccione una fecha de devolución', 'error');
         return;
     }
 
+    // Validate kilometers if provided
+    if (kmsDevolucion && (isNaN(kmsDevolucion) || parseInt(kmsDevolucion) < 0)) {
+        showNotification('Error', 'Por favor ingrese un valor válido para los kilómetros', 'error');
+        return;
+    }
+
     try {
-        console.log('📤 [API REQUEST] Returning vehicle for contract:', contractId, 'Date:', fechaDevolucion);
+        console.log('📤 [API REQUEST] Returning vehicle for contract:', contractId, 'Date:', fechaDevolucion, 'Kms:', kmsDevolucion);
         
-        const response = await fetch(`/contratos/${contractId}/devolver`, {
+        const requestBody = {
+            fecha_realfin: fechaDevolucion
+        };
+
+        // Add kilometers if provided
+        if (kmsDevolucion && kmsDevolucion.trim() !== '') {
+            requestBody.kms_devolucion = parseInt(kmsDevolucion);
+        }
+        
+        const response = await fetch(`${API_BASE}/contratos/${contractId}/devolver`, {
             method: 'PATCH',
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({
-                fecha_realfin: fechaDevolucion
-            })
+            body: JSON.stringify(requestBody)
         });
 
         if (response.ok) {
@@ -753,7 +763,7 @@ async function confirmReschedule(contractId) {
     try {
         console.log('📤 [API REQUEST] Rescheduling contract:', contractId, 'New date:', nuevaFechaFin);
         
-        const response = await fetch(`/contratos/${contractId}/extender`, {
+        const response = await fetch(`${API_BASE}/contratos/${contractId}/extender`, {
             method: 'PATCH',
             headers: {
                 'Content-Type': 'application/json',
@@ -1326,6 +1336,18 @@ function returnVehicle(contractId) {
                             <input type="date" id="fechaDevolucion" value="${today}"
                                    min="${contractData.fecha_inicio}" max="${new Date(Date.now() + 30*24*60*60*1000).toISOString().split('T')[0]}"
                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+
+                        <div>
+                            <label for="kmsDevolucion" class="block text-sm font-medium text-gray-700 mb-2">
+                                Kilómetros actuales del vehículo:
+                            </label>
+                            <input type="number" id="kmsDevolucion" placeholder="Ej: 45000" min="0" max="999999"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                   value="${contractData.vehiculo.kms || ''}">
+                            <div class="text-xs text-gray-500 mt-1">
+                                ${contractData.vehiculo.kms ? `Kilómetros anteriores: ${contractData.vehiculo.kms} km` : 'No hay registro de kilómetros anteriores'}
+                            </div>
                         </div>
 
                         <div class="bg-yellow-50 p-3 rounded-lg">

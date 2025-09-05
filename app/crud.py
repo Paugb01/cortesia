@@ -137,7 +137,7 @@ def crear_contrato_con_vehiculo(db: Session, dto: ContratoCreate, vehiculo_dto: 
     db.commit(); db.refresh(contrato)
     return contrato
 
-def devolver_contrato(db: Session, id_contrato: int, fecha_realfin):
+def devolver_contrato(db: Session, id_contrato: int, fecha_realfin, kms_devolucion: int | None = None):
     contrato = db.get(models.Contrato, id_contrato)
     if not contrato:
         raise HTTPException(404, "Contrato no encontrado")
@@ -152,6 +152,10 @@ def devolver_contrato(db: Session, id_contrato: int, fecha_realfin):
     # liberar vehículo - marcar como disponible
     vehiculo = db.get(models.Vehiculo, contrato.id_vehiculo)
     vehiculo.estado = "disponible"
+    
+    # actualizar kilómetros si se proporciona
+    if kms_devolucion is not None:
+        vehiculo.kms = kms_devolucion
 
     db.commit(); db.refresh(contrato)
     return contrato

@@ -189,7 +189,7 @@ def crear_contrato(dto: ContratoCreate, db: Session = Depends(get_db)):
 
 @app.patch("/contratos/{id_contrato}/devolver", response_model=ContratoOut)
 def devolver(id_contrato: int, body: DevolucionUpdate, db: Session = Depends(get_db)):
-    c = crud.devolver_contrato(db, id_contrato, body.fecha_realfin)
+    c = crud.devolver_contrato(db, id_contrato, body.fecha_realfin, body.kms_devolucion)
     return ContratoOut(
         id_contrato=c.id_contrato,
         id_empresa=c.id_empresa,
@@ -231,7 +231,8 @@ def listar_contratos_activos(db: Session = Depends(get_db)):
                 "id_vehiculo": vehiculo.id_vehiculo,
                 "modelo": vehiculo.modelo,
                 "matricula": vehiculo.matricula,
-                "marca": vehiculo.marca
+                "marca": vehiculo.marca,
+                "kms": vehiculo.kms
             } if vehiculo else None,
             "empresa": {
                 "entidad": empresa.entidad
