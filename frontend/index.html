@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contratos de Cortesía - Sistema de Gestión</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100">
+    <!-- Header -->
+    <header class="bg-blue-600 text-white shadow-lg">
+        <div class="container mx-auto px-4 py-4">
+            <h1 class="text-2xl font-bold flex items-center">
+                <i class="fas fa-car mr-3"></i>
+                Sistema de Vehículos de Cortesía
+            </h1>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8">
+        <!-- Action Buttons -->
+        <div class="mb-8 flex flex-wrap gap-4">
+            <button id="btnNuevoContrato" class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg flex items-center">
+                <i class="fas fa-plus mr-2"></i>
+                Nuevo Contrato
+            </button>
+            <button id="btnNuevoVehiculo" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg flex items-center">
+                <i class="fas fa-car mr-2"></i>
+                Registrar Vehículo
+            </button>
+            <button id="btnVerContratos" class="bg-gray-600 hover:bg-gray-700 text-white px-6 py-3 rounded-lg flex items-center">
+                <i class="fas fa-list mr-2"></i>
+                Ver Contratos Activos
+            </button>
+        </div>
+
+        <!-- Content Area -->
+        <div id="contentArea" class="bg-white rounded-lg shadow-lg p-6">
+            <!-- Welcome Message -->
+            <div id="welcomeContent" class="text-center py-12">
+                <i class="fas fa-handshake text-6xl text-blue-600 mb-4"></i>
+                <h2 class="text-3xl font-bold text-gray-800 mb-4">Bienvenido al Sistema de Contratos</h2>
+                <p class="text-gray-600 text-lg">Selecciona una opción del menú superior para comenzar</p>
+                
+                <!-- Quick Stats -->
+                <div class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 max-w-md mx-auto">
+                    <div class="bg-green-50 p-4 rounded-lg">
+                        <div class="text-2xl font-bold text-green-600" id="vehiculosDisponibles">-</div>
+                        <div class="text-sm text-gray-600">Vehículos Disponibles</div>
+                    </div>
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <div class="text-2xl font-bold text-blue-600" id="empresasActivas">-</div>
+                        <div class="text-sm text-gray-600">Empresas Activas</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dynamic Content will be loaded here -->
+        </div>
+    </main>
+
+    <!-- Modal for notifications -->
+    <div id="notificationModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white p-6 rounded-lg max-w-sm mx-4">
+            <div class="flex items-center mb-4">
+                <i id="notificationIcon" class="text-2xl mr-3"></i>
+                <h3 id="notificationTitle" class="text-lg font-bold"></h3>
+            </div>
+            <p id="notificationMessage" class="text-gray-600 mb-4"></p>
+            <button id="closeNotification" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded">
+                Cerrar
+            </button>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

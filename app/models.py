@@ -3,7 +3,13 @@ from sqlalchemy import (
     Integer, Text, UniqueConstraint, TIMESTAMP, text
 )
 from sqlalchemy.orm import relationship, Mapped, mapped_column
-from .db import Base
+
+# Handle both relative and absolute imports
+try:
+    from .db import Base
+except ImportError:
+    from db import Base
+
 import enum
 
 class ContratoAccion(str, enum.Enum):

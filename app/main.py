@@ -1,25 +1,38 @@
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
-from .db import Base, engine, get_db
-from . import models, crud
-from .schemas import (
-    EmpresaOut, VehiculoOut, ClienteIn, ClienteOut, VehiculoIn,
-    ContratoCreate, ContratoOut, DevolucionUpdate
-)
+
+# Handle both relative and absolute imports
+try:
+    from .db import Base, engine, get_db
+    from . import models, crud
+    from .schemas import (
+        EmpresaOut, VehiculoOut, ClienteIn, ClienteOut, VehiculoIn,
+        ContratoCreate, ContratoOut, DevolucionUpdate
+    )
+except ImportError:
+    # Fallback to absolute imports when running directly
+    from db import Base, engine, get_db
+    import models, crud
+    from schemas import (
+        EmpresaOut, VehiculoOut, ClienteIn, ClienteOut, VehiculoIn,
+        ContratoCreate, ContratoOut, DevolucionUpdate
+    )
+
 import os
 
 # Crear tablas si no existen (útil en piloto; en prod usar migraciones)
-Base.metadata.create_all(bind=engine)
+# Commented out for MVP - will be enabled once database is configured
+# Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Contratos Vehículo de Cortesía")
 
 # CORS
-origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",")]
+origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080").split(",")]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins if origins != ["*"] else ["*"],
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH"],
     allow_headers=["*"],
     allow_credentials=True,
 )

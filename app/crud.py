@@ -1,7 +1,11 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import select, and_
-from . import models
-from .schemas import ClienteIn, ContratoCreate, VehiculoIn
+try:
+    from . import models
+    from .schemas import ClienteIn, ContratoCreate, VehiculoIn
+except ImportError:
+    import models
+    from schemas import ClienteIn, ContratoCreate, VehiculoIn
 from fastapi import HTTPException, status
 
 def crear_cliente(db: Session, dto: ClienteIn) -> models.Cliente:
