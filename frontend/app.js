@@ -419,9 +419,18 @@ async function loadVehiclesDashboard() {
 }
 
 function renderVehiclesDashboard(vehiculos) {
-    const disponibles = vehiculos.filter(v => !v.en_uso);
+    // Sort vehicles: en uso first, then disponibles, then vendidos
+    const vehiculosSorted = [...vehiculos].sort((a, b) => {
+        if (a.en_uso && !b.en_uso) return -1;
+        if (!a.en_uso && b.en_uso) return 1;
+        if (a.estado === 'vendido' && b.estado !== 'vendido') return 1;
+        if (a.estado !== 'vendido' && b.estado === 'vendido') return -1;
+        return 0;
+    });
+    
+    const disponibles = vehiculos.filter(v => !v.en_uso && v.estado === 'disponible');
     const enUso = vehiculos.filter(v => v.en_uso);
-    const noDisponibles = vehiculos.filter(v => v.estado === 'no disponible');
+    const vendidos = vehiculos.filter(v => v.estado === 'vendido');
     
     return `
         <div class="max-w-7xl mx-auto">
@@ -452,7 +461,7 @@ function renderVehiclesDashboard(vehiculos) {
                 <div class="bg-blue-50 border-l-4 border-blue-500 p-6 rounded-lg">
                     <div class="flex items-center">
                         <div class="flex-shrink-0">
-                            <i class="fas fa-car text-2xl text-blue-600"></i>
+                            <i class="fas fa-user text-2xl text-blue-600"></i>
                         </div>
                         <div class="ml-4">
                             <div class="text-2xl font-bold text-blue-600">${enUso.length}</div>
@@ -461,14 +470,14 @@ function renderVehiclesDashboard(vehiculos) {
                     </div>
                 </div>
                 
-                <div class="bg-red-50 border-l-4 border-red-500 p-6 rounded-lg">
+                <div class="bg-yellow-50 border-l-4 border-yellow-500 p-6 rounded-lg">
                     <div class="flex items-center">
                         <div class="flex-shrink-0">
-                            <i class="fas fa-times-circle text-2xl text-red-600"></i>
+                            <i class="fas fa-tag text-2xl text-yellow-600"></i>
                         </div>
                         <div class="ml-4">
-                            <div class="text-2xl font-bold text-red-600">${noDisponibles.length}</div>
-                            <div class="text-sm text-gray-600">No Disponibles</div>
+                            <div class="text-2xl font-bold text-yellow-600">${vendidos.length}</div>
+                            <div class="text-sm text-gray-600">Vendidos</div>
                         </div>
                     </div>
                 </div>
@@ -488,23 +497,23 @@ function renderVehiclesDashboard(vehiculos) {
             
             <!-- Vehicles Grid -->
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                ${vehiculos.map(vehiculo => renderVehicleCard(vehiculo)).join('')}
+                ${vehiculosSorted.map(vehiculo => renderVehicleCard(vehiculo)).join('')}
             </div>
         </div>
     `;
 }
 
 function renderVehicleCard(vehiculo) {
-    const statusColor = vehiculo.en_uso ? 'border-blue-500 bg-blue-50' : 
-                       vehiculo.estado === 'no disponible' ? 'border-red-500 bg-red-50' : 
+    const statusColor = vehiculo.estado === 'vendido' ? 'border-yellow-500 bg-yellow-50' : 
+                       vehiculo.en_uso ? 'border-blue-500 bg-blue-50' : 
                        'border-green-500 bg-green-50';
     
-    const statusIcon = vehiculo.en_uso ? 'fas fa-user text-blue-600' : 
-                      vehiculo.estado === 'no disponible' ? 'fas fa-times-circle text-red-600' : 
+    const statusIcon = vehiculo.estado === 'vendido' ? 'fas fa-tag text-yellow-600' :
+                      vehiculo.en_uso ? 'fas fa-user text-blue-600' : 
                       'fas fa-check-circle text-green-600';
     
-    const statusText = vehiculo.en_uso ? 'En Uso' : 
-                      vehiculo.estado === 'no disponible' ? 'No Disponible' : 
+    const statusText = vehiculo.estado === 'vendido' ? 'Vendido' :
+                      vehiculo.en_uso ? 'En Uso' : 
                       'Disponible';
     
     return `
@@ -541,6 +550,25 @@ function renderVehicleCard(vehiculo) {
                         <div><i class="fas fa-building mr-2"></i>${vehiculo.contrato_activo.empresa}</div>
                         <div><i class="fas fa-calendar-alt mr-2"></i>Inicio: ${formatDate(vehiculo.contrato_activo.fecha_inicio)}</div>
                         <div><i class="fas fa-calendar-check mr-2"></i>Fin prev.: ${formatDate(vehiculo.contrato_activo.fecha_prevfin)}</div>
+                    </div>
+                </div>
+            ` : ''}
+            
+            <!-- Actions -->
+            ${vehiculo.estado === 'disponible' && !vehiculo.en_uso ? `
+                <div class="mt-4 pt-4 border-t border-gray-200">
+                    <button onclick="marcarVehiculoVendido(${vehiculo.id_vehiculo}, '${vehiculo.matricula}')" 
+                            class="w-full bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                        <i class="fas fa-tag mr-2"></i>Marcar como Vendido
+                    </button>
+                </div>
+            ` : ''}
+            
+            ${vehiculo.estado === 'vendido' ? `
+                <div class="mt-4 pt-4 border-t border-yellow-200">
+                    <div class="flex items-center text-yellow-700 text-sm">
+                        <i class="fas fa-info-circle mr-2"></i>
+                        <span>Este vehículo ha sido vendido</span>
                     </div>
                 </div>
             ` : ''}
@@ -632,6 +660,50 @@ async function handleVehicleSubmit(e) {
         }, 2000);
     } else {
         console.log('   ❌ Vehicle registration failed');
+    }
+}
+
+// Vehicle selling function
+async function marcarVehiculoVendido(idVehiculo, matricula) {
+    console.log('🏷️ [VEHICLE SALE] marcarVehiculoVendido() - User wants to mark vehicle as sold');
+    console.log('   ↳ Vehicle ID:', idVehiculo);
+    console.log('   ↳ License plate:', matricula);
+    console.log('   ↳ Timestamp:', new Date().toLocaleString());
+    
+    const confirmacion = confirm(`¿Estás seguro de que quieres marcar el vehículo ${matricula} como VENDIDO?\n\nEsta acción no se puede deshacer.`);
+    
+    if (!confirmacion) {
+        console.log('   ❌ User cancelled vehicle sale');
+        return;
+    }
+    
+    try {
+        console.log('   ↳ Calling API to mark vehicle as sold...');
+        const response = await fetch(`${API_BASE}/vehiculos/${idVehiculo}/vender`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+        
+        if (response.ok) {
+            const result = await response.json();
+            console.log('   ✅ Vehicle marked as sold successfully:', result);
+            showNotification('¡Éxito!', `Vehículo ${matricula} marcado como vendido`, 'success');
+            
+            // Refresh the vehicles dashboard
+            setTimeout(() => {
+                hideNotification();
+                loadVehiclesDashboard();
+            }, 2000);
+        } else {
+            const error = await response.json();
+            console.log('   ❌ Failed to mark vehicle as sold:', error);
+            showNotification('Error', error.detail || 'No se pudo marcar el vehículo como vendido', 'error');
+        }
+    } catch (error) {
+        console.error('❌ [ERROR] Exception while marking vehicle as sold:', error);
+        showNotification('Error', 'Error de conexión al marcar el vehículo como vendido', 'error');
     }
 }
 

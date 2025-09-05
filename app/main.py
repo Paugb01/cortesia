@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
@@ -112,6 +112,34 @@ def crear_vehiculo(dto: VehiculoIn, db: Session = Depends(get_db)):
         modelo=vehiculo.modelo,
         matricula=vehiculo.matricula
     )
+
+@app.patch("/vehiculos/{id_vehiculo}/vender")
+def marcar_vehiculo_vendido(id_vehiculo: int, db: Session = Depends(get_db)):
+    # Check if vehicle exists
+    vehiculo = db.query(models.Vehiculo).filter(models.Vehiculo.id_vehiculo == id_vehiculo).first()
+    if not vehiculo:
+        raise HTTPException(status_code=404, detail="Vehículo no encontrado")
+    
+    # Check if vehicle has active contracts
+    contrato_activo = db.query(models.Contrato).filter(
+        models.Contrato.id_vehiculo == id_vehiculo,
+        models.Contrato.fecha_realfin == None
+    ).first()
+    
+    if contrato_activo:
+        raise HTTPException(status_code=400, detail="No se puede vender un vehículo con contrato activo")
+    
+    # Update vehicle status to sold
+    vehiculo.estado = "vendido"
+    db.commit()
+    db.refresh(vehiculo)
+    
+    return {
+        "message": "Vehículo marcado como vendido",
+        "id_vehiculo": vehiculo.id_vehiculo,
+        "matricula": vehiculo.matricula,
+        "estado": vehiculo.estado
+    }
 
 @app.post("/clientes", response_model=ClienteOut, status_code=201)
 def crear_cliente(dto: ClienteIn, db: Session = Depends(get_db)):

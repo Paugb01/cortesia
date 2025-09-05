@@ -65,7 +65,7 @@ class Vehiculo(Base):
     kms:      Mapped[int | None] = mapped_column(Integer)
     creado_en:Mapped[str] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
     __table_args__ = (
-        CheckConstraint("estado in ('disponible','no disponible')", name="chk_estado"),
+        CheckConstraint("estado in ('disponible','no disponible','vendido')", name="chk_estado"),
         CheckConstraint("matricula ~ '^[0-9]{4}[BCDFGHJKLMNPRSTVWXYZ]{3}$'", name="chk_matricula_es"),
     )
 
