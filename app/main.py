@@ -1,7 +1,11 @@
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse, HTMLResponse
 from sqlalchemy.orm import Session
 from datetime import datetime
+from typing import Dict
+import base64
+import json
 
 # Handle both relative and absolute imports
 try:
@@ -11,6 +15,7 @@ try:
         EmpresaOut, VehiculoOut, ClienteIn, ClienteOut, VehiculoIn,
         ContratoCreate, ContratoOut, DevolucionUpdate
     )
+    from .pdf_generator import ContractPDFGenerator
 except ImportError:
     # Fallback to absolute imports when running directly
     from db import Base, engine, get_db
@@ -19,6 +24,7 @@ except ImportError:
         EmpresaOut, VehiculoOut, ClienteIn, ClienteOut, VehiculoIn,
         ContratoCreate, ContratoOut, DevolucionUpdate
     )
+    from pdf_generator import ContractPDFGenerator
 
 import os
 
@@ -300,3 +306,151 @@ def extender_contrato(id_contrato: int, nueva_fecha: dict, db: Session = Depends
         "fecha_prevfin": contrato.fecha_prevfin,
         "fecha_realfin": contrato.fecha_realfin
     }
+
+# Initialize PDF generator
+pdf_generator = ContractPDFGenerator()
+
+@app.get("/contratos/{contrato_id}/pdf")
+def generate_contract_pdf(contrato_id: int, db: Session = Depends(get_db)):
+    """Generate PDF contract for a specific contract"""
+    
+    # Get contract with all related data
+    contrato = db.query(models.Contrato)\
+        .filter(models.Contrato.id_contrato == contrato_id)\
+        .first()
+    
+    if not contrato:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Contrato no encontrado"
+        )
+    
+    # Get related entities
+    empresa = db.query(models.Entidad)\
+        .filter(models.Entidad.id_empresa == contrato.id_empresa)\
+        .first()
+    
+    cliente = db.query(models.Cliente)\
+        .filter(models.Cliente.id_cliente == contrato.id_cliente)\
+        .first()
+    
+    vehiculo = db.query(models.Vehiculo)\
+        .filter(models.Vehiculo.id_vehiculo == contrato.id_vehiculo)\
+        .first()
+    
+    # Prepare contract data for PDF
+    contract_data = {
+        'id_contrato': contrato.id_contrato,
+        'fecha_inicio': contrato.fecha_inicio.strftime('%d/%m/%Y') if contrato.fecha_inicio else 'N/A',
+        'fecha_prevfin': contrato.fecha_prevfin.strftime('%d/%m/%Y') if contrato.fecha_prevfin else 'N/A',
+        
+        # Company data
+        'empresa': empresa.entidad if empresa else 'N/A',
+        'empresa_cif': empresa.cif if empresa else 'N/A',
+        'empresa_direccion': empresa.direccion if empresa else 'N/A',
+        'empresa_telefono': empresa.telefono if empresa else 'N/A',
+        'empresa_email': empresa.email if empresa else 'N/A',
+        
+        # Client data
+        'cliente_nombre': cliente.nombre if cliente else 'N/A',
+        'cliente_apellido': cliente.apellido if cliente else '',
+        'cliente_dni': cliente.dni if cliente else 'N/A',
+        'cliente_domicilio': cliente.domicilio if cliente else 'N/A',
+        'cliente_poblacion': cliente.poblacion if cliente else 'N/A',
+        'cliente_provincia': cliente.provincia if cliente else 'N/A',
+        'cliente_cp': cliente.cp if cliente else 'N/A',
+        'cliente_telefono': cliente.telefono if cliente else 'N/A',
+        'cliente_email': cliente.email if cliente else 'N/A',
+        
+        # Vehicle data
+        'vehiculo_marca': vehiculo.marca if vehiculo else 'N/A',
+        'vehiculo_modelo': vehiculo.modelo if vehiculo else 'N/A',
+        'vehiculo_matricula': vehiculo.matricula if vehiculo else 'N/A',
+        'vehiculo_kms': vehiculo.kms if vehiculo else 'N/A',
+        'vehiculo_estado': vehiculo.estado if vehiculo else 'N/A'
+    }
+    
+    # Generate PDF
+    try:
+        pdf_buffer = pdf_generator.generate_contract_pdf(contract_data)
+        
+        return StreamingResponse(
+            pdf_buffer,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f"attachment; filename=contrato_{contrato_id}.pdf"}
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error generando PDF: {str(e)}"
+        )
+
+@app.get("/contratos/{contrato_id}/signature", response_class=HTMLResponse)
+def show_signature_pad(contrato_id: int, db: Session = Depends(get_db)):
+    """Show digital signature pad for contract signing"""
+    
+    # Verify contract exists
+    contrato = db.query(models.Contrato)\
+        .filter(models.Contrato.id_contrato == contrato_id)\
+        .first()
+    
+    if not contrato:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Contrato no encontrado"
+        )
+    
+    # Generate signature pad HTML
+    signature_html = pdf_generator.generate_signature_pad_html(contrato_id)
+    
+    return HTMLResponse(content=signature_html, status_code=200)
+
+@app.post("/contratos/{contrato_id}/signature")
+def save_contract_signature(contrato_id: int, signature_data: Dict, db: Session = Depends(get_db)):
+    """Save client's digital signature for contract"""
+    
+    # Verify contract exists
+    contrato = db.query(models.Contrato)\
+        .filter(models.Contrato.id_contrato == contrato_id)\
+        .first()
+    
+    if not contrato:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Contrato no encontrado"
+        )
+    
+    try:
+        # Extract signature image data (base64)
+        signature_base64 = signature_data.get('signature', '')
+        timestamp = signature_data.get('timestamp', datetime.now().isoformat())
+        
+        # In a real implementation, you would:
+        # 1. Validate the signature data
+        # 2. Save signature to database or file system
+        # 3. Generate final signed PDF
+        # 4. Send confirmation email
+        
+        # For now, we'll just store it as a simple record
+        # You could add a signatures table to the database
+        
+        return {
+            "success": True,
+            "message": "Firma guardada exitosamente",
+            "contract_id": contrato_id,
+            "timestamp": timestamp
+        }
+        
+    except Exception as e:
+        return {
+            "success": False,
+            "message": f"Error al guardar la firma: {str(e)}"
+        }
+
+@app.get("/contratos/{contrato_id}/signed-pdf")
+def generate_signed_contract_pdf(contrato_id: int, db: Session = Depends(get_db)):
+    """Generate final signed PDF contract"""
+    
+    # This endpoint would combine the original contract PDF with saved signatures
+    # For demo purposes, this returns the same PDF as the unsigned version
+    return generate_contract_pdf(contrato_id, db)

@@ -518,19 +518,25 @@ function renderContractRow(contrato) {
                     ${statusText}
                 </span>
             </td>
-            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
-                <button onclick="viewContractDetails(${contrato.id_contrato})" 
-                        class="text-blue-600 hover:text-blue-900 p-1" title="Ver detalles">
-                    <i class="fas fa-eye"></i>
-                </button>
-                <button onclick="rescheduleContract(${contrato.id_contrato}, '${contrato.fecha_prevfin}')" 
-                        class="text-yellow-600 hover:text-yellow-900 p-1" title="Reprogramar fecha">
-                    <i class="fas fa-calendar-alt"></i>
-                </button>
-                <button onclick="returnVehicle(${contrato.id_contrato})" 
-                        class="text-green-600 hover:text-green-900 p-1" title="Devolver vehículo">
-                    <i class="fas fa-undo"></i>
-                </button>
+            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                <div class="flex space-x-2">
+                    <button onclick="viewContractDetails(${contrato.id_contrato})" 
+                            class="text-blue-600 hover:text-blue-900 p-1" title="Ver detalles">
+                        <i class="fas fa-eye"></i>
+                    </button>
+                    <button onclick="downloadContractPDF(${contrato.id_contrato})" 
+                            class="text-red-600 hover:text-red-900 p-1" title="Descargar PDF">
+                        <i class="fas fa-file-pdf"></i>
+                    </button>
+                    <button onclick="rescheduleContract(${contrato.id_contrato}, '${contrato.fecha_prevfin}')" 
+                            class="text-yellow-600 hover:text-yellow-900 p-1" title="Reprogramar fecha">
+                        <i class="fas fa-calendar-alt"></i>
+                    </button>
+                    <button onclick="returnVehicle(${contrato.id_contrato})" 
+                            class="text-green-600 hover:text-green-900 p-1" title="Devolver vehículo">
+                        <i class="fas fa-undo"></i>
+                    </button>
+                </div>
             </td>
         </tr>
     `;
@@ -666,9 +672,15 @@ async function loadActiveContracts() {
 }
 
 function closeContractModal() {
+    console.log('🔄 [MODAL] Attempting to close contract modal');
+    alert('Close button clicked!'); // Temporary debug alert
     const modal = document.getElementById('contractModal');
     if (modal) {
+        console.log('✅ [MODAL] Contract modal found and removing');
         modal.remove();
+    } else {
+        console.log('❌ [MODAL] Contract modal not found');
+        alert('Modal element not found!');
     }
 }
 
@@ -993,12 +1005,10 @@ async function handleContractSubmit(e) {
         const contrato = await postData('/contratos', formData);
         if (contrato) {
             console.log('   ✅ Contract created successfully:', contrato);
-            console.log('   ↳ Showing success notification and returning to home');
-            showNotification('¡Éxito!', 'Contrato creado correctamente', 'success');
-            setTimeout(() => {
-                hideNotification();
-                showWelcome();
-            }, 2000);
+            console.log('   ↳ Showing PDF generation options');
+            
+            // Show contract creation success with PDF options
+            showContractCreatedModal(contrato);
         }
     } catch (error) {
         console.error('❌ [ERROR] Contract creation failed:', error);
@@ -1153,8 +1163,8 @@ function viewContractDetails(contractId) {
 
     // Create modal content
     const modalContent = `
-        <div class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50" id="contractModal">
-            <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white">
+        <div class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50" id="contractModal" onclick="closeContractModal()">
+            <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white" onclick="event.stopPropagation()">
                 <div class="mt-3">
                     <!-- Header -->
                     <div class="flex items-center justify-between border-b pb-3">
@@ -1512,3 +1522,129 @@ document.addEventListener('DOMContentLoaded', function() {
     
     console.log('✅ [SYSTEM READY] Application initialized successfully - Ready for user interaction');
 });
+
+// ========================================
+// PDF CONTRACT GENERATION FUNCTIONS
+// ========================================
+
+function showContractCreatedModal(contrato) {
+    console.log('📋 [PDF MODAL] Showing contract creation success modal');
+    
+    const modal = document.createElement('div');
+    modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+    modal.innerHTML = `
+        <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+            <div class="p-6">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-check-circle text-green-500 text-3xl mr-3"></i>
+                    <h3 class="text-lg font-semibold text-gray-900">¡Contrato Creado!</h3>
+                </div>
+                
+                <p class="text-gray-600 mb-6">
+                    El contrato #${contrato.id_contrato} se ha creado exitosamente. 
+                    ¿Qué deseas hacer ahora?
+                </p>
+                
+                <div class="space-y-3">
+                    <button onclick="downloadContractPDF(${contrato.id_contrato})" 
+                            class="w-full bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 flex items-center justify-center">
+                        <i class="fas fa-file-pdf mr-2"></i>
+                        Descargar PDF del Contrato
+                    </button>
+                    
+                    <button onclick="openSignaturePad(${contrato.id_contrato})" 
+                            class="w-full bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600 flex items-center justify-center">
+                        <i class="fas fa-signature mr-2"></i>
+                        Firmar Digitalmente
+                    </button>
+                    
+                    <button onclick="closePDFContractModal(); showWelcome();" 
+                            class="w-full bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600">
+                        Continuar sin PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    document.body.appendChild(modal);
+    window.currentContractModal = modal;
+}
+
+function closePDFContractModal() {
+    if (window.currentContractModal) {
+        document.body.removeChild(window.currentContractModal);
+        window.currentContractModal = null;
+    }
+    
+    // Also handle the regular contract modal in case it exists
+    const modal = document.getElementById('contractModal');
+    if (modal) {
+        modal.remove();
+    }
+}
+
+async function downloadContractPDF(contratoId) {
+    console.log('📄 [PDF DOWNLOAD] Starting PDF download for contract:', contratoId);
+    
+    try {
+        const response = await fetch(`${API_BASE}/contratos/${contratoId}/pdf`);
+        
+        if (!response.ok) {
+            throw new Error('Error al generar PDF');
+        }
+        
+        // Create blob and download
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `contrato_${contratoId}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        
+        console.log('✅ [PDF DOWNLOAD] PDF downloaded successfully');
+        showNotification('Éxito', 'PDF descargado correctamente', 'success');
+        
+    } catch (error) {
+        console.error('❌ [PDF ERROR] Error downloading PDF:', error);
+        showNotification('Error', 'Error al descargar el PDF del contrato', 'error');
+    }
+}
+
+function openSignaturePad(contratoId) {
+    console.log('✍️ [SIGNATURE] Opening signature pad for contract:', contratoId);
+    
+    // Open signature pad in new window/tab
+    const signatureUrl = `${API_BASE}/contratos/${contratoId}/signature`;
+    const signatureWindow = window.open(
+        signatureUrl, 
+        '_blank', 
+        'width=900,height=700,scrollbars=yes,resizable=yes'
+    );
+    
+    if (signatureWindow) {
+        console.log('✅ [SIGNATURE] Signature pad opened successfully');
+        closePDFContractModal();
+        showNotification('Información', 'Ventana de firma digital abierta', 'info');
+        showWelcome();
+    } else {
+        console.error('❌ [SIGNATURE ERROR] Could not open signature window');
+        showNotification('Error', 'No se pudo abrir la ventana de firma digital', 'error');
+    }
+}
+
+// Add PDF download button to contract details in active contracts
+function addPDFButtonToContract(contractElement, contratoId) {
+    const actionsDiv = contractElement.querySelector('.flex.space-x-2');
+    if (actionsDiv) {
+        const pdfButton = document.createElement('button');
+        pdfButton.className = 'bg-red-500 text-white px-3 py-1 rounded text-sm hover:bg-red-600 flex items-center';
+        pdfButton.innerHTML = '<i class="fas fa-file-pdf mr-1"></i>PDF';
+        pdfButton.onclick = () => downloadContractPDF(contratoId);
+        
+        actionsDiv.appendChild(pdfButton);
+    }
+}
