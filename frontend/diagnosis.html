@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Full System Diagnosis</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 p-4">
+    <div class="max-w-6xl mx-auto">
+        <h1 class="text-3xl font-bold mb-6">🔍 System Diagnosis</h1>
+        
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- JavaScript Load Test -->
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h2 class="text-xl font-bold mb-4">📜 JavaScript Status</h2>
+                <div id="jsStatus">Testing...</div>
+            </div>
+            
+            <!-- Button Element Test -->
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h2 class="text-xl font-bold mb-4">🎯 Button Elements</h2>
+                <div id="buttonStatus">Checking...</div>
+            </div>
+            
+            <!-- Event Listener Test -->
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h2 class="text-xl font-bold mb-4">👂 Event Listeners</h2>
+                <div id="eventStatus">Setting up...</div>
+            </div>
+            
+            <!-- API Connection Test -->
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h2 class="text-xl font-bold mb-4">🌐 API Connection</h2>
+                <div id="apiStatus">Testing...</div>
+            </div>
+        </div>
+        
+        <!-- Live Test Buttons -->
+        <div class="bg-white p-6 rounded-lg shadow mt-6">
+            <h2 class="text-xl font-bold mb-4">🧪 Live Button Tests</h2>
+            <div class="space-y-4">
+                <div class="flex gap-4">
+                    <button id="testBtn1" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded">
+                        <i class="fas fa-car mr-2"></i>Test Vehicle Button
+                    </button>
+                    <button id="testBtn2" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded">
+                        <i class="fas fa-plus mr-2"></i>Test Contract Button
+                    </button>
+                    <button id="testBtn3" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded">
+                        <i class="fas fa-list mr-2"></i>Test List Button
+                    </button>
+                </div>
+                <div id="testResults" class="p-4 bg-gray-50 rounded text-sm">
+                    Click buttons above to test...
+                </div>
+            </div>
+        </div>
+        
+        <!-- Console Log Display -->
+        <div class="bg-black text-green-400 p-4 rounded-lg mt-6 font-mono text-sm">
+            <h3 class="text-white font-bold mb-2">📋 Console Log (Real-time)</h3>
+            <div id="consoleLog">Waiting for logs...</div>
+        </div>
+    </div>
+    
+    <script>
+        // Override console.log to capture logs
+        const originalLog = console.log;
+        const logDisplay = document.getElementById('consoleLog');
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            const logEntry = args.join(' ');
+            const timestamp = new Date().toLocaleTimeString();
+            logDisplay.innerHTML += `<div>[${timestamp}] ${logEntry}</div>`;
+            logDisplay.scrollTop = logDisplay.scrollHeight;
+        };
+        
+        console.log('🔍 DIAGNOSIS STARTED');
+        
+        // Test JavaScript loading
+        document.getElementById('jsStatus').innerHTML = '<span class="text-green-600">✅ JavaScript is executing</span>';
+        console.log('✅ JavaScript execution confirmed');
+        
+        // Test DOM loading
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('✅ DOM Content Loaded event fired');
+            
+            // Test button elements
+            const buttons = {
+                testBtn1: document.getElementById('testBtn1'),
+                testBtn2: document.getElementById('testBtn2'),
+                testBtn3: document.getElementById('testBtn3')
+            };
+            
+            let buttonHTML = '';
+            for (const [id, element] of Object.entries(buttons)) {
+                const status = element ? '✅' : '❌';
+                const color = element ? 'text-green-600' : 'text-red-600';
+                buttonHTML += `<div class="${color}">${status} ${id}: ${element ? 'Found' : 'Missing'}</div>`;
+                console.log(`${status} Button ${id}: ${element ? 'Found' : 'Missing'}`);
+            }
+            document.getElementById('buttonStatus').innerHTML = buttonHTML;
+            
+            // Set up event listeners
+            let eventHTML = '';
+            Object.entries(buttons).forEach(([id, element]) => {
+                if (element) {
+                    try {
+                        element.addEventListener('click', function(e) {
+                            const result = `🎯 ${id} clicked successfully!`;
+                            console.log(result);
+                            document.getElementById('testResults').innerHTML += `<div class="text-green-600">${result}</div>`;
+                        });
+                        eventHTML += `<div class="text-green-600">✅ ${id}: Event listener attached</div>`;
+                        console.log(`✅ Event listener attached to ${id}`);
+                    } catch (error) {
+                        eventHTML += `<div class="text-red-600">❌ ${id}: ${error.message}</div>`;
+                        console.log(`❌ Error attaching listener to ${id}: ${error.message}`);
+                    }
+                }
+            });
+            document.getElementById('eventStatus').innerHTML = eventHTML;
+            
+            // Test API connection
+            testAPIConnection();
+            
+            console.log('✅ All diagnostics completed');
+        });
+        
+        async function testAPIConnection() {
+            try {
+                console.log('🌐 Testing API connection...');
+                const response = await fetch('/api/health');
+                if (response.ok) {
+                    const data = await response.json();
+                    document.getElementById('apiStatus').innerHTML = '<span class="text-green-600">✅ API Connected</span>';
+                    console.log('✅ API connection successful:', data);
+                } else {
+                    document.getElementById('apiStatus').innerHTML = '<span class="text-red-600">❌ API Error</span>';
+                    console.log('❌ API responded with error:', response.status);
+                }
+            } catch (error) {
+                document.getElementById('apiStatus').innerHTML = '<span class="text-red-600">❌ API Unreachable</span>';
+                console.log('❌ API connection failed:', error.message);
+            }
+        }
+    </script>
+</body>
+</html>

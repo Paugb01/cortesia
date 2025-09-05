@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field, field_validator
 from datetime import date
 import re
 
-MATRICULA_RE = re.compile(r"^[0-9]{4}[BCDFGHJKLMNPRSTVWXYZ]{3}$")
+MATRICULA_RE = re.compile(r"^[0-9]{4}[A-Z]{3}$")
 
 # --------- Entidades sencillas (solo lo necesario para el formulario) ----------
 class EmpresaOut(BaseModel):

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Button Test - Debug</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 p-8">
+    <h1 class="text-2xl font-bold mb-6">Button Functionality Test</h1>
+    
+    <div class="space-y-4">
+        <!-- Exact copy of the problematic button -->
+        <div>
+            <h2 class="text-lg font-semibold mb-2">Original Button (Copy from HTML)</h2>
+            <button id="btnNuevoVehiculo" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg flex items-center">
+                <i class="fas fa-car mr-2"></i>
+                Registrar Vehículo
+            </button>
+        </div>
+        
+        <!-- Test button with inline JavaScript -->
+        <div>
+            <h2 class="text-lg font-semibold mb-2">Test Button (Inline JS)</h2>
+            <button onclick="alert('Inline JavaScript works!')" class="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg flex items-center">
+                <i class="fas fa-check mr-2"></i>
+                Test Inline
+            </button>
+        </div>
+        
+        <!-- Test button with event listener -->
+        <div>
+            <h2 class="text-lg font-semibold mb-2">Test Button (Event Listener)</h2>
+            <button id="testEventButton" class="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-lg flex items-center">
+                <i class="fas fa-bolt mr-2"></i>
+                Test Event Listener
+            </button>
+        </div>
+    </div>
+    
+    <div id="output" class="mt-8 p-4 bg-white rounded-lg shadow">
+        <h3 class="font-bold mb-2">Test Results:</h3>
+        <div id="results">Click buttons to test...</div>
+    </div>
+    
+    <script>
+        console.log('🧪 [BUTTON TEST] Debug page loaded');
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🧪 [DOM READY] Setting up test event listeners');
+            
+            const results = document.getElementById('results');
+            
+            // Test the original button ID
+            const btnNuevoVehiculo = document.getElementById('btnNuevoVehiculo');
+            console.log('🧪 [ELEMENT CHECK] btnNuevoVehiculo found:', !!btnNuevoVehiculo);
+            
+            if (btnNuevoVehiculo) {
+                btnNuevoVehiculo.addEventListener('click', function(e) {
+                    console.log('🧪 [SUCCESS] Original button clicked!');
+                    results.innerHTML = '<p class="text-green-600">✅ Original button works!</p>';
+                });
+            } else {
+                results.innerHTML = '<p class="text-red-600">❌ Original button not found!</p>';
+            }
+            
+            // Test event listener button
+            const testEventButton = document.getElementById('testEventButton');
+            if (testEventButton) {
+                testEventButton.addEventListener('click', function(e) {
+                    console.log('🧪 [SUCCESS] Test event button clicked!');
+                    results.innerHTML = '<p class="text-purple-600">✅ Event listener works!</p>';
+                });
+            }
+            
+            console.log('🧪 [SETUP COMPLETE] All test event listeners ready');
+        });
+    </script>
+</body>
+</html>

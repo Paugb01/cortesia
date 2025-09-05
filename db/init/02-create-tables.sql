@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS vehiculos (
     kms INTEGER,
     creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT chk_estado CHECK (estado IN ('disponible','no disponible')),
-    CONSTRAINT chk_matricula_es CHECK (matricula ~ '^[0-9]{4}[BCDFGHJKLMNPRSTVWXYZ]{3}$')
+    CONSTRAINT chk_matricula_es CHECK (matricula ~ '^[0-9]{4}[A-Z]{3}$')
 );
 
 -- Contracts table

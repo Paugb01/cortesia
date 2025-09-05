@@ -36,20 +36,32 @@ function formatDate(dateString) {
     return date.toLocaleDateString('es-ES');
 }
 
+// Helper function for cancel buttons
+function handleCancelButton(buttonType) {
+    console.log(`🔙 [BUTTON CLICK] Cancel Button - User clicked "${buttonType}" cancel button`);
+    console.log('   ↳ Timestamp:', new Date().toLocaleString());
+    console.log('   ↳ Returning to welcome screen from:', currentView);
+    showWelcome();
+}
+
 // API calls
 async function fetchData(endpoint) {
+    console.log(`🌐 [API REQUEST] GET ${endpoint}`);
     try {
         const response = await fetch(`${API_BASE}${endpoint}`);
         if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-        return await response.json();
+        const data = await response.json();
+        console.log(`   ✅ GET ${endpoint} - Success:`, data.length ? `${data.length} records` : 'Data received');
+        return data;
     } catch (error) {
-        console.error('Fetch error:', error);
+        console.error(`   ❌ GET ${endpoint} - Error:`, error);
         showNotification('Error', 'Error al conectar con el servidor', 'error');
         return null;
     }
 }
 
 async function postData(endpoint, data) {
+    console.log(`🌐 [API REQUEST] POST ${endpoint}`, data);
     try {
         const response = await fetch(`${API_BASE}${endpoint}`, {
             method: 'POST',
@@ -64,9 +76,11 @@ async function postData(endpoint, data) {
             throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
         }
         
-        return await response.json();
+        const result = await response.json();
+        console.log(`   ✅ POST ${endpoint} - Success:`, result);
+        return result;
     } catch (error) {
-        console.error('Post error:', error);
+        console.error(`   ❌ POST ${endpoint} - Error:`, error);
         showNotification('Error', error.message, 'error');
         return null;
     }
@@ -172,7 +186,7 @@ function renderNewContractForm() {
                     <button type="submit" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-3 px-6 rounded-lg font-medium">
                         <i class="fas fa-check mr-2"></i>Crear Contrato
                     </button>
-                    <button type="button" onclick="showWelcome()" class="bg-gray-500 hover:bg-gray-600 text-white py-3 px-6 rounded-lg">
+                    <button type="button" onclick="handleCancelButton('Contract Form')" class="bg-gray-500 hover:bg-gray-600 text-white py-3 px-6 rounded-lg">
                         Cancelar
                     </button>
                 </div>
@@ -225,7 +239,7 @@ function renderNewVehicleForm() {
                     <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 px-6 rounded-lg font-medium">
                         <i class="fas fa-plus mr-2"></i>Registrar Vehículo
                     </button>
-                    <button type="button" onclick="showWelcome()" class="bg-gray-500 hover:bg-gray-600 text-white py-3 px-6 rounded-lg">
+                    <button type="button" onclick="handleCancelButton('Vehicle Form')" class="bg-gray-500 hover:bg-gray-600 text-white py-3 px-6 rounded-lg">
                         Cancelar
                     </button>
                 </div>
@@ -245,7 +259,7 @@ function renderActiveContracts() {
             <div class="text-center py-12">
                 <i class="fas fa-clock text-4xl text-yellow-500 mb-4"></i>
                 <p class="text-gray-600">Funcionalidad próximamente disponible</p>
-                <button onclick="showWelcome()" class="mt-4 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg">
+                <button onclick="handleCancelButton('Active Contracts View')" class="mt-4 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg">
                     Volver al Inicio
                 </button>
             </div>
@@ -253,14 +267,44 @@ function renderActiveContracts() {
     `;
 }
 
+function renderWelcomeContent() {
+    return `
+        <div id="welcomeContent" class="text-center py-12">
+            <i class="fas fa-handshake text-6xl text-blue-600 mb-4"></i>
+            <h2 class="text-3xl font-bold text-gray-800 mb-4">Bienvenido al Sistema de Contratos</h2>
+            <p class="text-gray-600 text-lg">Selecciona una opción del menú superior para comenzar</p>
+            
+            <!-- Quick Stats -->
+            <div class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 max-w-md mx-auto">
+                <div class="bg-green-50 p-4 rounded-lg">
+                    <div class="text-2xl font-bold text-green-600" id="vehiculosDisponibles">-</div>
+                    <div class="text-sm text-gray-600">Vehículos Disponibles</div>
+                </div>
+                <div class="bg-blue-50 p-4 rounded-lg">
+                    <div class="text-2xl font-bold text-blue-600" id="empresasActivas">-</div>
+                    <div class="text-sm text-gray-600">Empresas Activas</div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
 // View controllers
 function showWelcome() {
+    console.log('🏠 [VIEW CHANGE] showWelcome() - Navigating to welcome/home screen');
+    console.log('   ↳ Previous view:', currentView);
+    console.log('   ↳ Timestamp:', new Date().toLocaleString());
     currentView = 'welcome';
-    document.getElementById('contentArea').innerHTML = document.getElementById('welcomeContent').outerHTML;
+    document.getElementById('contentArea').innerHTML = renderWelcomeContent();
     loadInitialData(); // Refresh stats
 }
 
 function showNewContractForm() {
+    console.log('📝 [VIEW CHANGE] showNewContractForm() - Loading new contract form');
+    console.log('   ↳ Previous view:', currentView);
+    console.log('   ↳ Available companies:', empresas.length);
+    console.log('   ↳ Available vehicles:', vehiculosDisponibles.length);
+    console.log('   ↳ Timestamp:', new Date().toLocaleString());
     currentView = 'newContract';
     document.getElementById('contentArea').innerHTML = renderNewContractForm();
     
@@ -273,6 +317,9 @@ function showNewContractForm() {
 }
 
 function showNewVehicleForm() {
+    console.log('🚗 [VIEW CHANGE] showNewVehicleForm() - Loading new vehicle form');
+    console.log('   ↳ Previous view:', currentView);
+    console.log('   ↳ Timestamp:', new Date().toLocaleString());
     currentView = 'newVehicle';
     document.getElementById('contentArea').innerHTML = renderNewVehicleForm();
     
@@ -286,6 +333,9 @@ function showNewVehicleForm() {
 }
 
 function showActiveContracts() {
+    console.log('📋 [VIEW CHANGE] showActiveContracts() - Loading active contracts view');
+    console.log('   ↳ Previous view:', currentView);
+    console.log('   ↳ Timestamp:', new Date().toLocaleString());
     currentView = 'activeContracts';
     document.getElementById('contentArea').innerHTML = renderActiveContracts();
 }
@@ -293,6 +343,8 @@ function showActiveContracts() {
 // Form handlers
 async function handleContractSubmit(e) {
     e.preventDefault();
+    console.log('📋 [FORM SUBMIT] Contract Form - User submitted new contract form');
+    console.log('   ↳ Timestamp:', new Date().toLocaleString());
     
     const formData = {
         id_empresa: parseInt(document.getElementById('empresa').value),
@@ -307,17 +359,28 @@ async function handleContractSubmit(e) {
         dni: document.getElementById('clienteDni').value || null
     };
     
+    console.log('   ↳ Contract data:', formData);
+    console.log('   ↳ Client data:', clienteData);
+    
     try {
+        console.log('   ↳ Creating client...');
         // Create client first
         const cliente = await postData('/clientes', clienteData);
-        if (!cliente) return;
+        if (!cliente) {
+            console.log('   ❌ Client creation failed');
+            return;
+        }
+        console.log('   ✅ Client created:', cliente);
         
         // Add client ID to contract data
         formData.id_cliente = cliente.id_cliente;
         
+        console.log('   ↳ Creating contract...');
         // Create contract
         const contrato = await postData('/contratos', formData);
         if (contrato) {
+            console.log('   ✅ Contract created successfully:', contrato);
+            console.log('   ↳ Showing success notification and returning to home');
             showNotification('¡Éxito!', 'Contrato creado correctamente', 'success');
             setTimeout(() => {
                 hideNotification();
@@ -325,12 +388,14 @@ async function handleContractSubmit(e) {
             }, 2000);
         }
     } catch (error) {
-        console.error('Error creating contract:', error);
+        console.error('❌ [ERROR] Contract creation failed:', error);
     }
 }
 
 async function handleVehicleSubmit(e) {
     e.preventDefault();
+    console.log('🚗 [FORM SUBMIT] Vehicle Form - User submitted new vehicle form');
+    console.log('   ↳ Timestamp:', new Date().toLocaleString());
     
     const formData = {
         marca: document.getElementById('vehiculoMarca').value || null,
@@ -339,24 +404,84 @@ async function handleVehicleSubmit(e) {
         kms: parseInt(document.getElementById('vehiculoKms').value) || null
     };
     
+    console.log('   ↳ Vehicle data:', formData);
+    
+    console.log('   ↳ Submitting to API...');
     const vehiculo = await postData('/vehiculos', formData);
     if (vehiculo) {
+        console.log('   ✅ Vehicle registered successfully:', vehiculo);
+        console.log('   ↳ Showing success notification and returning to home');
         showNotification('¡Éxito!', 'Vehículo registrado correctamente', 'success');
         setTimeout(() => {
             hideNotification();
             showWelcome();
         }, 2000);
+    } else {
+        console.log('   ❌ Vehicle registration failed');
     }
 }
 
 // Event listeners
 document.addEventListener('DOMContentLoaded', function() {
+    console.log('🚀 [SYSTEM START] DOM Content Loaded - Initializing Cortesía Vehicle Management System');
+    console.log('   ↳ Timestamp:', new Date().toLocaleString());
+    console.log('   ↳ API Base URL:', API_BASE);
+    console.log('   ↳ Setting up event listeners...');
+    
+    // Check if buttons exist
+    const btnNuevoContrato = document.getElementById('btnNuevoContrato');
+    const btnNuevoVehiculo = document.getElementById('btnNuevoVehiculo');
+    const btnVerContratos = document.getElementById('btnVerContratos');
+    
+    console.log('🔍 [BUTTON CHECK] Button elements found:', {
+        btnNuevoContrato: !!btnNuevoContrato,
+        btnNuevoVehiculo: !!btnNuevoVehiculo,
+        btnVerContratos: !!btnVerContratos
+    });
+    
     // Button event listeners
-    document.getElementById('btnNuevoContrato').addEventListener('click', showNewContractForm);
-    document.getElementById('btnNuevoVehiculo').addEventListener('click', showNewVehicleForm);
-    document.getElementById('btnVerContratos').addEventListener('click', showActiveContracts);
-    document.getElementById('closeNotification').addEventListener('click', hideNotification);
+    if (btnNuevoContrato) {
+        btnNuevoContrato.addEventListener('click', function(e) {
+            console.log('🟢 [BUTTON CLICK] Nuevo Contrato - User clicked "New Contract" button');
+            console.log('   ↳ Timestamp:', new Date().toLocaleString());
+            console.log('   ↳ Current view:', currentView);
+            e.preventDefault();
+            showNewContractForm();
+        });
+    }
+    
+    if (btnNuevoVehiculo) {
+        btnNuevoVehiculo.addEventListener('click', function(e) {
+            console.log('🔵 [BUTTON CLICK] Nuevo Vehículo - User clicked "Register Vehicle" button');
+            console.log('   ↳ Timestamp:', new Date().toLocaleString());
+            console.log('   ↳ Current view:', currentView);
+            e.preventDefault();
+            showNewVehicleForm();
+        });
+    }
+    
+    if (btnVerContratos) {
+        btnVerContratos.addEventListener('click', function(e) {
+            console.log('⚫ [BUTTON CLICK] Ver Contratos - User clicked "View Active Contracts" button');
+            console.log('   ↳ Timestamp:', new Date().toLocaleString());
+            console.log('   ↳ Current view:', currentView);
+            e.preventDefault();
+            showActiveContracts();
+        });
+    }
+    
+    const closeNotification = document.getElementById('closeNotification');
+    if (closeNotification) {
+        closeNotification.addEventListener('click', function(e) {
+            console.log('❌ [BUTTON CLICK] Close Notification - User closed notification modal');
+            console.log('   ↳ Timestamp:', new Date().toLocaleString());
+            hideNotification();
+        });
+    }
     
     // Load initial data
+    console.log('📊 [DATA INIT] Loading initial data...');
     loadInitialData();
+    
+    console.log('✅ [SYSTEM READY] Application initialized successfully - Ready for user interaction');
 });

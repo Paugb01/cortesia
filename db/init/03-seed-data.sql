@@ -32,13 +32,13 @@ ON CONFLICT DO NOTHING;
 
 -- Insert demo vehicles
 INSERT INTO vehiculos (marca, modelo, matricula, estado, kms) VALUES
-('Toyota', 'Corolla 1.8 Hybrid', '1234ABC', 'disponible', 15000),
+('Toyota', 'Corolla 1.8 Hybrid', '1234BCD', 'disponible', 15000),
 ('Ford', 'Focus 1.0 EcoBoost', '5678DEF', 'disponible', 22000),
-('Volkswagen', 'Golf 1.4 TSI', '9012GHI', 'disponible', 8500),
+('Volkswagen', 'Golf 1.4 TSI', '9012GHJ', 'disponible', 8500),
 ('Seat', 'León 1.5 TSI', '3456JKL', 'disponible', 12000),
-('Peugeot', '308 1.2 PureTech', '7890MNO', 'disponible', 18000),
+('Peugeot', '308 1.2 PureTech', '7890MNP', 'disponible', 18000),
 ('Renault', 'Megane E-Tech', '2468PQR', 'disponible', 5000),
-('Hyundai', 'i30 1.6 CRDi', '1357STU', 'disponible', 25000),
+('Hyundai', 'i30 1.6 CRDi', '1357STW', 'disponible', 25000),
 ('Kia', 'Ceed 1.4 T-GDi', '9753VWX', 'disponible', 11000)
 ON CONFLICT (matricula) DO NOTHING;
 
