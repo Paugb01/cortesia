@@ -49,16 +49,38 @@ def listar_empresas(db: Session = Depends(get_db)):
     q = db.query(models.Entidad.id_empresa, models.Entidad.entidad).filter(models.Entidad.activo == True)
     return [{"id_empresa": r[0], "entidad": r[1]} for r in q.all()]
 
+@app.get("/vehiculos/disponibles/{id_empresa}", response_model=list[VehiculoOut])
+def vehiculos_disponibles_empresa(id_empresa: int, db: Session = Depends(get_db)):
+    # Get vehicles that belong to the company and are available
+    available_vehicles = []
+    vehicles = db.query(models.Vehiculo).filter(
+        models.Vehiculo.id_empresa == id_empresa,
+        models.Vehiculo.estado == 'disponible'
+    ).all()
+    
+    for v in vehicles:
+        # Check if vehicle has active contracts
+        active_contract = db.query(models.Contrato).filter(
+            models.Contrato.id_vehiculo == v.id_vehiculo,
+            models.Contrato.fecha_realfin == None
+        ).first()
+        
+        if not active_contract:
+            available_vehicles.append(v)
+    
+    return [{"id_vehiculo": v.id_vehiculo, "modelo": v.modelo, "matricula": v.matricula} for v in available_vehicles]
+
 @app.get("/vehiculos/disponibles", response_model=list[VehiculoOut])
-def vehiculos_disponibles(db: Session = Depends(get_db)):
+def vehiculos_disponibles_todos(db: Session = Depends(get_db)):
     rows = crud.vehiculos_disponibles(db)
     return [{"id_vehiculo": v.id_vehiculo, "modelo": v.modelo, "matricula": v.matricula} for v in rows]
 
 @app.get("/vehiculos")
 def listar_todos_vehiculos(db: Session = Depends(get_db)):
-    # Get all vehicles with their contract status
+    # Get all vehicles with their contract status and company info
     query = db.query(
         models.Vehiculo.id_vehiculo,
+        models.Vehiculo.id_empresa,
         models.Vehiculo.marca,
         models.Vehiculo.modelo,
         models.Vehiculo.matricula,
@@ -69,6 +91,9 @@ def listar_todos_vehiculos(db: Session = Depends(get_db)):
     
     vehiculos = []
     for v in query:
+        # Get company info
+        empresa = db.query(models.Entidad).filter(models.Entidad.id_empresa == v.id_empresa).first()
+        
         # Check if vehicle has active contracts
         contrato_activo = db.query(models.Contrato).filter(
             models.Contrato.id_vehiculo == v.id_vehiculo,
@@ -77,6 +102,8 @@ def listar_todos_vehiculos(db: Session = Depends(get_db)):
         
         vehiculo_data = {
             "id_vehiculo": v.id_vehiculo,
+            "id_empresa": v.id_empresa,
+            "empresa": empresa.entidad if empresa else "N/A",
             "marca": v.marca,
             "modelo": v.modelo,
             "matricula": v.matricula,
@@ -90,12 +117,12 @@ def listar_todos_vehiculos(db: Session = Depends(get_db)):
         if contrato_activo:
             # Get client and company info for active contract
             cliente = db.query(models.Cliente).filter(models.Cliente.id_cliente == contrato_activo.id_cliente).first()
-            empresa = db.query(models.Entidad).filter(models.Entidad.id_empresa == contrato_activo.id_empresa).first()
+            empresa_contrato = db.query(models.Entidad).filter(models.Entidad.id_empresa == contrato_activo.id_empresa).first()
             
             vehiculo_data["contrato_activo"] = {
                 "id_contrato": contrato_activo.id_contrato,
                 "cliente": f"{cliente.nombre} {cliente.apellido or ''}".strip() if cliente else "N/A",
-                "empresa": empresa.entidad if empresa else "N/A",
+                "empresa": empresa_contrato.entidad if empresa_contrato else "N/A",
                 "fecha_inicio": contrato_activo.fecha_inicio.isoformat() if contrato_activo.fecha_inicio else None,
                 "fecha_prevfin": contrato_activo.fecha_prevfin.isoformat() if contrato_activo.fecha_prevfin else None
             }

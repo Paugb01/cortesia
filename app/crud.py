@@ -25,6 +25,7 @@ def crear_vehiculo(db: Session, dto: VehiculoIn) -> models.Vehiculo:
         )
     
     vehiculo = models.Vehiculo(
+        id_empresa=dto.id_empresa,
         marca=dto.marca,
         modelo=dto.modelo,
         matricula=dto.matricula,

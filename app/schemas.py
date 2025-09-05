@@ -15,6 +15,7 @@ class VehiculoOut(BaseModel):
     matricula: str
 
 class VehiculoIn(BaseModel):
+    id_empresa: int
     marca: str | None = None
     modelo: str
     matricula: str

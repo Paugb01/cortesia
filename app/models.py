@@ -58,6 +58,7 @@ class Empleado(Base):
 class Vehiculo(Base):
     __tablename__ = "vehiculos"
     id_vehiculo: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id_empresa:  Mapped[int] = mapped_column(ForeignKey("entidades.id_empresa"), nullable=False)
     marca:    Mapped[str | None] = mapped_column(Text)
     modelo:   Mapped[str] = mapped_column(Text, nullable=False)
     matricula:Mapped[str] = mapped_column(Text, nullable=False, unique=True)
@@ -68,6 +69,8 @@ class Vehiculo(Base):
         CheckConstraint("estado in ('disponible','no disponible','vendido')", name="chk_estado"),
         CheckConstraint("matricula ~ '^[0-9]{4}[BCDFGHJKLMNPRSTVWXYZ]{3}$'", name="chk_matricula_es"),
     )
+    
+    empresa = relationship("Entidad")
 
 class Contrato(Base):
     __tablename__ = "contratos"

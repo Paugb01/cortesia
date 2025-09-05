@@ -215,10 +215,12 @@ function renderNewContractForm() {
                     <label class="block text-sm font-medium text-gray-700 mb-2">
                         <i class="fas fa-car mr-2"></i>Vehículo
                     </label>
-                    <select id="vehiculo" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" required>
-                        <option value="">Seleccionar vehículo...</option>
-                        ${vehiculosDisponibles.map(veh => `<option value="${veh.id_vehiculo}">${veh.modelo} - ${veh.matricula}</option>`).join('')}
+                    <select id="vehiculo" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" required disabled>
+                        <option value="">Primero selecciona una empresa...</option>
                     </select>
+                    <div id="vehiculoLoading" class="hidden mt-2 text-sm text-gray-500">
+                        <i class="fas fa-spinner fa-spin mr-2"></i>Cargando vehículos...
+                    </div>
                 </div>
 
                 <!-- Fechas -->
@@ -260,6 +262,17 @@ function renderNewVehicleForm() {
             </h2>
             
             <form id="vehiculoForm" class="space-y-6">
+                <!-- Empresa -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        <i class="fas fa-building mr-2"></i>Empresa Propietaria *
+                    </label>
+                    <select id="vehiculoEmpresa" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" required>
+                        <option value="">Seleccionar empresa...</option>
+                        ${empresas.map(emp => `<option value="${emp.id_empresa}">${emp.entidad}</option>`).join('')}
+                    </select>
+                </div>
+                
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">
@@ -359,7 +372,6 @@ function showNewContractForm() {
     console.log('📝 [VIEW CHANGE] showNewContractForm() - Loading new contract form');
     console.log('   ↳ Previous view:', currentView);
     console.log('   ↳ Available companies:', empresas.length);
-    console.log('   ↳ Available vehicles:', vehiculosDisponibles.length);
     console.log('   ↳ Timestamp:', new Date().toLocaleString());
     currentView = 'newContract';
     document.getElementById('contentArea').innerHTML = renderNewContractForm();
@@ -370,6 +382,45 @@ function showNewContractForm() {
     
     // Add form submission handler
     document.getElementById('contratoForm').addEventListener('submit', handleContractSubmit);
+    
+    // Add company selection event listener to load vehicles
+    document.getElementById('empresa').addEventListener('change', async function(e) {
+        const empresaId = e.target.value;
+        const vehiculoSelect = document.getElementById('vehiculo');
+        const loadingDiv = document.getElementById('vehiculoLoading');
+        
+        if (empresaId) {
+            console.log('🏢 [COMPANY SELECTED] Loading vehicles for company:', empresaId);
+            
+            // Show loading and disable vehicle select
+            loadingDiv.classList.remove('hidden');
+            vehiculoSelect.disabled = true;
+            vehiculoSelect.innerHTML = '<option value="">Cargando vehículos...</option>';
+            
+            try {
+                const vehiculos = await fetchData(`/vehiculos/disponibles/${empresaId}`);
+                
+                if (vehiculos && vehiculos.length > 0) {
+                    vehiculoSelect.innerHTML = '<option value="">Seleccionar vehículo...</option>' +
+                        vehiculos.map(veh => `<option value="${veh.id_vehiculo}">${veh.modelo} - ${veh.matricula}</option>`).join('');
+                    vehiculoSelect.disabled = false;
+                    console.log('   ✅ Loaded', vehiculos.length, 'vehicles for company');
+                } else {
+                    vehiculoSelect.innerHTML = '<option value="">No hay vehículos disponibles</option>';
+                    console.log('   ⚠️ No vehicles available for this company');
+                }
+            } catch (error) {
+                console.error('❌ [ERROR] Failed to load vehicles for company:', error);
+                vehiculoSelect.innerHTML = '<option value="">Error al cargar vehículos</option>';
+            }
+            
+            loadingDiv.classList.add('hidden');
+        } else {
+            // Reset vehicle select when no company is selected
+            vehiculoSelect.innerHTML = '<option value="">Primero selecciona una empresa...</option>';
+            vehiculoSelect.disabled = true;
+        }
+    });
 }
 
 function showNewVehicleForm() {
@@ -526,6 +577,9 @@ function renderVehicleCard(vehiculo) {
                     <div class="text-xl font-mono text-gray-700 bg-white px-3 py-1 rounded border">
                         ${vehiculo.matricula}
                     </div>
+                    <div class="mt-2 text-sm text-gray-600">
+                        <i class="fas fa-building mr-2"></i>${vehiculo.empresa}
+                    </div>
                 </div>
                 <div class="flex flex-col items-end">
                     <div class="flex items-center mb-2">
@@ -640,6 +694,7 @@ async function handleVehicleSubmit(e) {
     console.log('   ↳ Timestamp:', new Date().toLocaleString());
     
     const formData = {
+        id_empresa: parseInt(document.getElementById('vehiculoEmpresa').value),
         marca: document.getElementById('vehiculoMarca').value || null,
         modelo: document.getElementById('vehiculoModelo').value,
         matricula: document.getElementById('vehiculoMatricula').value,
