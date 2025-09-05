@@ -44,13 +44,14 @@ CREATE TABLE IF NOT EXISTS empleados (
 -- Vehicles table
 CREATE TABLE IF NOT EXISTS vehiculos (
     id_vehiculo BIGSERIAL PRIMARY KEY,
+    id_empresa BIGINT REFERENCES entidades(id_empresa),
     marca TEXT,
     modelo TEXT NOT NULL,
     matricula TEXT NOT NULL UNIQUE,
     estado TEXT NOT NULL DEFAULT 'disponible',
     kms INTEGER,
     creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT chk_estado CHECK (estado IN ('disponible','no disponible')),
+    CONSTRAINT chk_estado CHECK (estado IN ('disponible','no disponible','vendido')),
     CONSTRAINT chk_matricula_es CHECK (matricula ~ '^[0-9]{4}[A-Z]{3}$')
 );
 
