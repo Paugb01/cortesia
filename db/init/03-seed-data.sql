@@ -22,10 +22,10 @@ SELECT
 FROM entidades e
 CROSS JOIN (
     VALUES 
-        ('Juan', 'García', 'Comercial'),
-        ('María', 'López', 'Administrativo'),
-        ('Carlos', 'Martín', 'Gerente'),
-        ('Ana', 'Ruiz', 'Comercial')
+        ('John', 'Smith', 'Sales'),
+        ('Jane', 'Johnson', 'Admin'),
+        ('Mike', 'Williams', 'Manager'),
+        ('Sarah', 'Brown', 'Sales')
 ) AS empleado_data(nombre, apellido, puesto)
 WHERE e.cif IN ('B01234567', 'B76543210')
 ON CONFLICT DO NOTHING;

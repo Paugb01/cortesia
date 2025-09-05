@@ -160,7 +160,7 @@ function renderNewContractForm() {
                         <label class="block text-sm font-medium text-gray-700 mb-2">
                             <i class="fas fa-phone mr-2"></i>Teléfono
                         </label>
-                        <input type="tel" id="clienteTelefono" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="971234567">
+                        <input type="tel" id="clienteTelefono" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="123456789">
                     </div>
                 </div>
 
