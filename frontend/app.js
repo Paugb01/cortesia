@@ -129,7 +129,13 @@ function renderNewContractForm() {
                     </select>
                 </div>
 
-                <!-- Cliente -->
+                <!-- Cliente - Información Personal -->
+                <div class="border-l-4 border-blue-500 pl-4 mb-4">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-3">
+                        <i class="fas fa-user mr-2"></i>Datos del Cliente
+                    </h3>
+                </div>
+                
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">
@@ -145,12 +151,62 @@ function renderNewContractForm() {
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-2">DNI</label>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="fas fa-id-card mr-2"></i>DNI
+                        </label>
                         <input type="text" id="clienteDni" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="12345678A">
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-2">Teléfono</label>
-                        <input type="tel" id="clienteTelefono" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="fas fa-phone mr-2"></i>Teléfono
+                        </label>
+                        <input type="tel" id="clienteTelefono" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="971234567">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-1 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="fas fa-envelope mr-2"></i>Email
+                        </label>
+                        <input type="email" id="clienteEmail" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="cliente@ejemplo.com">
+                    </div>
+                </div>
+
+                <!-- Cliente - Dirección -->
+                <div class="border-l-4 border-green-500 pl-4 mb-4 mt-6">
+                    <h3 class="text-lg font-semibold text-gray-700 mb-3">
+                        <i class="fas fa-map-marker-alt mr-2"></i>Dirección del Cliente
+                    </h3>
+                </div>
+
+                <div class="grid grid-cols-1 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="fas fa-home mr-2"></i>Domicilio
+                        </label>
+                        <input type="text" id="clienteDomicilio" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Calle Mayor, 123">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="fas fa-city mr-2"></i>Población
+                        </label>
+                        <input type="text" id="clientePoblacion" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Palma">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="fas fa-map mr-2"></i>Provincia
+                        </label>
+                        <input type="text" id="clienteProvincia" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Baleares">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="fas fa-mail-bulk mr-2"></i>Código Postal
+                        </label>
+                        <input type="text" id="clienteCp" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="07001">
                     </div>
                 </div>
 
@@ -356,7 +412,13 @@ async function handleContractSubmit(e) {
     const clienteData = {
         nombre: document.getElementById('clienteNombre').value,
         apellido: document.getElementById('clienteApellido').value || null,
-        dni: document.getElementById('clienteDni').value || null
+        dni: document.getElementById('clienteDni').value || null,
+        telefono: document.getElementById('clienteTelefono').value || null,
+        email: document.getElementById('clienteEmail').value || null,
+        domicilio: document.getElementById('clienteDomicilio').value || null,
+        poblacion: document.getElementById('clientePoblacion').value || null,
+        provincia: document.getElementById('clienteProvincia').value || null,
+        cp: document.getElementById('clienteCp').value || null
     };
     
     console.log('   ↳ Contract data:', formData);
