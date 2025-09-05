@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from datetime import datetime
@@ -246,3 +246,56 @@ def listar_contratos_activos(db: Session = Depends(get_db)):
         result.append(contract_data)
     
     return result
+
+@app.patch("/contratos/{id_contrato}/extender")
+def extender_contrato(id_contrato: int, nueva_fecha: dict, db: Session = Depends(get_db)):
+    """Extend contract end date"""
+    nueva_fecha_fin = nueva_fecha.get('nueva_fecha_fin')
+    
+    if not nueva_fecha_fin:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="nueva_fecha_fin es requerida"
+        )
+    
+    # Find the contract
+    contrato = db.query(models.Contrato).filter(
+        models.Contrato.id_contrato == id_contrato,
+        models.Contrato.fecha_realfin == None  # Only active contracts
+    ).first()
+    
+    if not contrato:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Contrato activo no encontrado"
+        )
+    
+    # Validate new date is in the future
+    try:
+        nueva_fecha_obj = datetime.strptime(nueva_fecha_fin, '%Y-%m-%d').date()
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Formato de fecha inválido. Use YYYY-MM-DD"
+        )
+    
+    if nueva_fecha_obj <= contrato.fecha_prevfin:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La nueva fecha debe ser posterior a la fecha actual de fin"
+        )
+    
+    # Update the contract
+    contrato.fecha_prevfin = nueva_fecha_obj
+    db.commit()
+    db.refresh(contrato)
+    
+    return {
+        "id_contrato": contrato.id_contrato,
+        "id_empresa": contrato.id_empresa,
+        "id_cliente": contrato.id_cliente,
+        "id_vehiculo": contrato.id_vehiculo,
+        "fecha_inicio": contrato.fecha_inicio,
+        "fecha_prevfin": contrato.fecha_prevfin,
+        "fecha_realfin": contrato.fecha_realfin
+    }

@@ -523,11 +523,15 @@ function renderContractRow(contrato) {
                         class="text-blue-600 hover:text-blue-900 p-1" title="Ver detalles">
                     <i class="fas fa-eye"></i>
                 </button>
+                <button onclick="rescheduleContract(${contrato.id_contrato}, '${contrato.fecha_prevfin}')" 
+                        class="text-yellow-600 hover:text-yellow-900 p-1" title="Reprogramar fecha">
+                    <i class="fas fa-calendar-alt"></i>
+                </button>
                 <button onclick="returnVehicle(${contrato.id_contrato})" 
                         class="text-green-600 hover:text-green-900 p-1" title="Devolver vehículo">
                     <i class="fas fa-undo"></i>
                 </button>
-                <button onclick="extendContract(${contrato.id_contrato})" 
+            </td> 
                         class="text-yellow-600 hover:text-yellow-900 p-1" title="Extender contrato">
                     <i class="fas fa-calendar-plus"></i>
                 </button>
@@ -653,6 +657,8 @@ async function loadActiveContracts() {
         const contratos = await fetchData('/contratos/activos');
         if (contratos) {
             console.log('   ✅ Active contracts data loaded:', contratos.length, 'contracts');
+            // Store contracts globally for modal access
+            window.currentContracts = contratos;
             document.getElementById('contentArea').innerHTML = renderActiveContracts(contratos);
             attachActiveContractsEvents();
         }
@@ -660,6 +666,120 @@ async function loadActiveContracts() {
         console.error('❌ [ERROR] Failed to load active contracts:', error);
         document.getElementById('contentArea').innerHTML = renderActiveContracts([]);
         showNotification('Error', 'No se pudieron cargar los contratos activos', 'error');
+    }
+}
+
+function closeContractModal() {
+    const modal = document.getElementById('contractModal');
+    if (modal) {
+        modal.remove();
+    }
+}
+
+function closeReturnModal() {
+    const modal = document.getElementById('returnModal');
+    if (modal) {
+        modal.remove();
+    }
+}
+
+function closeRescheduleModal() {
+    const modal = document.getElementById('rescheduleModal');
+    if (modal) {
+        modal.remove();
+    }
+}
+
+async function confirmReturn(contractId) {
+    const fechaDevolucion = document.getElementById('fechaDevolucion')?.value;
+    
+    if (!fechaDevolucion) {
+        showNotification('Error', 'Por favor seleccione una fecha de devolución', 'error');
+        return;
+    }
+
+    try {
+        console.log('📤 [API REQUEST] Returning vehicle for contract:', contractId, 'Date:', fechaDevolucion);
+        
+        const response = await fetch(`/contratos/${contractId}/devolver`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                fecha_realfin: fechaDevolucion
+            })
+        });
+
+        if (response.ok) {
+            console.log('✅ [API SUCCESS] Vehicle returned successfully');
+            showNotification('Success', 'Vehículo devuelto exitosamente', 'success');
+            closeReturnModal();
+            // Refresh the contracts list
+            setTimeout(() => {
+                loadActiveContracts();
+            }, 1500);
+        } else {
+            const errorData = await response.json();
+            console.error('❌ [API ERROR] Failed to return vehicle:', errorData);
+            showNotification('Error', errorData.detail || 'Error al devolver el vehículo', 'error');
+        }
+    } catch (error) {
+        console.error('❌ [NETWORK ERROR] Failed to return vehicle:', error);
+        showNotification('Error', 'Error de conexión al devolver el vehículo', 'error');
+    }
+}
+
+async function confirmReschedule(contractId) {
+    const nuevaFechaFin = document.getElementById('nuevaFechaFin')?.value;
+    
+    if (!nuevaFechaFin) {
+        showNotification('Error', 'Por favor seleccione una nueva fecha de fin', 'error');
+        return;
+    }
+
+    const contractData = window.currentContracts?.find(c => c.id_contrato === contractId);
+    if (!contractData) {
+        showNotification('Error', 'No se pudieron cargar los datos del contrato', 'error');
+        return;
+    }
+
+    // Check if new date is in the future
+    if (nuevaFechaFin <= contractData.fecha_prevfin) {
+        showNotification('Error', 'La nueva fecha debe ser posterior a la fecha actual de fin', 'error');
+        return;
+    }
+
+    try {
+        console.log('📤 [API REQUEST] Rescheduling contract:', contractId, 'New date:', nuevaFechaFin);
+        
+        const response = await fetch(`/contratos/${contractId}/extender`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                nueva_fecha_fin: nuevaFechaFin
+            })
+        });
+
+        if (response.ok) {
+            console.log('✅ [API SUCCESS] Contract rescheduled successfully');
+            showNotification('Success', 'Contrato reprogramado exitosamente', 'success');
+            closeRescheduleModal();
+            // Refresh the contracts list
+            setTimeout(() => {
+                loadActiveContracts();
+            }, 1500);
+        } else {
+            const errorData = await response.json();
+            console.error('❌ [API ERROR] Failed to reschedule contract:', errorData);
+            showNotification('Error', errorData.detail || 'Error al reprogramar el contrato', 'error');
+        }
+
+    } catch (error) {
+        console.error('❌ [NETWORK ERROR] Failed to reschedule contract:', error);
+        showNotification('Error', 'Error de conexión al reprogramar el contrato', 'error');
     }
 }
 
@@ -1041,20 +1161,287 @@ function exportActiveContracts() {
 
 function viewContractDetails(contractId) {
     console.log('👁️ [ACTION] Viewing contract details for ID:', contractId);
-    showNotification('Info', `Ver detalles del contrato #${contractId} - En desarrollo`, 'info');
+    
+    // Find the contract data from the last loaded contracts
+    const contractData = window.currentContracts?.find(c => c.id_contrato === contractId);
+    
+    if (!contractData) {
+        showNotification('Error', 'No se pudieron cargar los detalles del contrato', 'error');
+        return;
+    }
+
+    // Create modal content
+    const modalContent = `
+        <div class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50" id="contractModal">
+            <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white">
+                <div class="mt-3">
+                    <!-- Header -->
+                    <div class="flex items-center justify-between border-b pb-3">
+                        <h3 class="text-lg font-bold text-gray-900 flex items-center">
+                            <i class="fas fa-file-contract mr-2 text-blue-600"></i>
+                            Contrato #${contractData.id_contrato}
+                        </h3>
+                        <button onclick="closeContractModal()" class="text-gray-400 hover:text-gray-600">
+                            <i class="fas fa-times text-xl"></i>
+                        </button>
+                    </div>
+
+                    <!-- Content -->
+                    <div class="mt-4 space-y-6">
+                        <!-- Client Information -->
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <h4 class="font-semibold text-blue-900 mb-3 flex items-center">
+                                <i class="fas fa-user mr-2"></i>
+                                Información del Cliente
+                            </h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                                <div><strong>Nombre:</strong> ${contractData.cliente.nombre} ${contractData.cliente.apellido || ''}</div>
+                                <div><strong>Teléfono:</strong> ${contractData.cliente.telefono || 'No especificado'}</div>
+                                <div class="md:col-span-2"><strong>Email:</strong> ${contractData.cliente.email || 'No especificado'}</div>
+                            </div>
+                        </div>
+
+                        <!-- Vehicle Information -->
+                        <div class="bg-green-50 p-4 rounded-lg">
+                            <h4 class="font-semibold text-green-900 mb-3 flex items-center">
+                                <i class="fas fa-car mr-2"></i>
+                                Información del Vehículo
+                            </h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                                <div><strong>Marca:</strong> ${contractData.vehiculo.marca || 'No especificada'}</div>
+                                <div><strong>Modelo:</strong> ${contractData.vehiculo.modelo}</div>
+                                <div><strong>Matrícula:</strong> ${contractData.vehiculo.matricula}</div>
+                                <div><strong>Empresa:</strong> ${contractData.empresa.entidad}</div>
+                            </div>
+                        </div>
+
+                        <!-- Contract Information -->
+                        <div class="bg-yellow-50 p-4 rounded-lg">
+                            <h4 class="font-semibold text-yellow-900 mb-3 flex items-center">
+                                <i class="fas fa-calendar mr-2"></i>
+                                Detalles del Contrato
+                            </h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                                <div><strong>Fecha de inicio:</strong> ${formatDate(contractData.fecha_inicio)}</div>
+                                <div><strong>Fecha prevista fin:</strong> ${formatDate(contractData.fecha_prevfin)}</div>
+                                <div><strong>Días activo:</strong> ${contractData.dias_activo} días</div>
+                                <div><strong>Días restantes:</strong> 
+                                    <span class="${contractData.dias_restantes < 0 ? 'text-red-600 font-semibold' : contractData.dias_restantes <= 3 ? 'text-yellow-600 font-semibold' : 'text-green-600'}">
+                                        ${contractData.dias_restantes < 0 ? `${Math.abs(contractData.dias_restantes)} días vencido` : `${contractData.dias_restantes} días restantes`}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        ${contractData.empleado ? `
+                        <!-- Employee Information -->
+                        <div class="bg-purple-50 p-4 rounded-lg">
+                            <h4 class="font-semibold text-purple-900 mb-3 flex items-center">
+                                <i class="fas fa-id-badge mr-2"></i>
+                                Empleado Asignado
+                            </h4>
+                            <div class="text-sm">
+                                <strong>Nombre:</strong> ${contractData.empleado.nombre} ${contractData.empleado.apellido || ''}
+                            </div>
+                        </div>
+                        ` : ''}
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="mt-6 flex flex-wrap gap-3 pt-4 border-t">
+                        <button onclick="rescheduleContract(${contractData.id_contrato}, '${contractData.fecha_prevfin}')" 
+                                class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg flex items-center">
+                            <i class="fas fa-calendar-alt mr-2"></i>
+                            Reprogramar
+                        </button>
+                        <button onclick="returnVehicle(${contractData.id_contrato})" 
+                                class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg flex items-center">
+                            <i class="fas fa-undo mr-2"></i>
+                            Devolver Vehículo
+                        </button>
+                        <button onclick="closeContractModal()" 
+                                class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg flex items-center">
+                            <i class="fas fa-times mr-2"></i>
+                            Cerrar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    // Add modal to page
+    document.body.insertAdjacentHTML('beforeend', modalContent);
+    
+    // Add ESC key listener
+    document.addEventListener('keydown', function escapeHandler(e) {
+        if (e.key === 'Escape') {
+            closeContractModal();
+            document.removeEventListener('keydown', escapeHandler);
+        }
+    });
 }
 
 function returnVehicle(contractId) {
     console.log('🔄 [ACTION] Returning vehicle for contract ID:', contractId);
-    if (confirm('¿Confirmar devolución del vehículo? Esta acción cerrará el contrato.')) {
-        // TODO: Implement vehicle return API call
-        showNotification('Success', `Devolución de vehículo (contrato #${contractId}) - En desarrollo`, 'success');
+    
+    const contractData = window.currentContracts?.find(c => c.id_contrato === contractId);
+    if (!contractData) {
+        showNotification('Error', 'No se pudieron cargar los datos del contrato', 'error');
+        return;
     }
+
+    const today = new Date().toISOString().split('T')[0];
+    
+    const modalContent = `
+        <div class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50" id="returnModal">
+            <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-1/2 shadow-lg rounded-md bg-white">
+                <div class="mt-3">
+                    <!-- Header -->
+                    <div class="flex items-center justify-between border-b pb-3">
+                        <h3 class="text-lg font-bold text-gray-900 flex items-center">
+                            <i class="fas fa-undo mr-2 text-green-600"></i>
+                            Devolver Vehículo
+                        </h3>
+                        <button onclick="closeReturnModal()" class="text-gray-400 hover:text-gray-600">
+                            <i class="fas fa-times text-xl"></i>
+                        </button>
+                    </div>
+
+                    <!-- Content -->
+                    <div class="mt-4 space-y-4">
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <h4 class="font-semibold text-blue-900 mb-2">Contrato #${contractId}</h4>
+                            <div class="text-sm space-y-1">
+                                <div><strong>Cliente:</strong> ${contractData.cliente.nombre} ${contractData.cliente.apellido || ''}</div>
+                                <div><strong>Vehículo:</strong> ${contractData.vehiculo.marca || ''} ${contractData.vehiculo.modelo} (${contractData.vehiculo.matricula})</div>
+                                <div><strong>Fecha prevista fin:</strong> ${formatDate(contractData.fecha_prevfin)}</div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="fechaDevolucion" class="block text-sm font-medium text-gray-700 mb-2">
+                                Fecha de devolución real:
+                            </label>
+                            <input type="date" id="fechaDevolucion" value="${today}"
+                                   min="${contractData.fecha_inicio}" max="${new Date(Date.now() + 30*24*60*60*1000).toISOString().split('T')[0]}"
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+
+                        <div class="bg-yellow-50 p-3 rounded-lg">
+                            <div class="flex">
+                                <i class="fas fa-info-circle text-yellow-600 mt-1 mr-2"></i>
+                                <div class="text-sm text-yellow-800">
+                                    <strong>Importante:</strong> Esta acción cerrará el contrato de forma permanente. 
+                                    El vehículo quedará disponible para nuevos contratos.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="mt-6 flex gap-3 pt-4 border-t">
+                        <button onclick="confirmReturn(${contractId})" 
+                                class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg flex items-center">
+                            <i class="fas fa-check mr-2"></i>
+                            Confirmar Devolución
+                        </button>
+                        <button onclick="closeReturnModal()" 
+                                class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg flex items-center">
+                            <i class="fas fa-times mr-2"></i>
+                            Cancelar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    document.body.insertAdjacentHTML('beforeend', modalContent);
 }
 
-function extendContract(contractId) {
-    console.log('📅 [ACTION] Extending contract ID:', contractId);
-    showNotification('Info', `Extensión de contrato #${contractId} - En desarrollo`, 'info');
+function rescheduleContract(contractId, currentEndDate) {
+    console.log('📅 [ACTION] Rescheduling contract ID:', contractId);
+    
+    const contractData = window.currentContracts?.find(c => c.id_contrato === contractId);
+    if (!contractData) {
+        showNotification('Error', 'No se pudieron cargar los datos del contrato', 'error');
+        return;
+    }
+
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const minDate = tomorrow.toISOString().split('T')[0];
+
+    const modalContent = `
+        <div class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50" id="rescheduleModal">
+            <div class="relative top-20 mx-auto p-5 border w-11/12 md:w-1/2 shadow-lg rounded-md bg-white">
+                <div class="mt-3">
+                    <!-- Header -->
+                    <div class="flex items-center justify-between border-b pb-3">
+                        <h3 class="text-lg font-bold text-gray-900 flex items-center">
+                            <i class="fas fa-calendar-alt mr-2 text-yellow-600"></i>
+                            Reprogramar Contrato
+                        </h3>
+                        <button onclick="closeRescheduleModal()" class="text-gray-400 hover:text-gray-600">
+                            <i class="fas fa-times text-xl"></i>
+                        </button>
+                    </div>
+
+                    <!-- Content -->
+                    <div class="mt-4 space-y-4">
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <h4 class="font-semibold text-blue-900 mb-2">Contrato #${contractId}</h4>
+                            <div class="text-sm space-y-1">
+                                <div><strong>Cliente:</strong> ${contractData.cliente.nombre} ${contractData.cliente.apellido || ''}</div>
+                                <div><strong>Vehículo:</strong> ${contractData.vehiculo.marca || ''} ${contractData.vehiculo.modelo} (${contractData.vehiculo.matricula})</div>
+                                <div><strong>Fecha actual fin:</strong> ${formatDate(contractData.fecha_prevfin)}</div>
+                                <div><strong>Estado:</strong> 
+                                    <span class="${contractData.dias_restantes < 0 ? 'text-red-600' : contractData.dias_restantes <= 3 ? 'text-yellow-600' : 'text-green-600'}">
+                                        ${contractData.dias_restantes < 0 ? `Vencido hace ${Math.abs(contractData.dias_restantes)} días` : `${contractData.dias_restantes} días restantes`}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="nuevaFechaFin" class="block text-sm font-medium text-gray-700 mb-2">
+                                Nueva fecha de fin:
+                            </label>
+                            <input type="date" id="nuevaFechaFin" value="${currentEndDate}"
+                                   min="${minDate}" 
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+
+                        <div class="bg-yellow-50 p-3 rounded-lg">
+                            <div class="flex">
+                                <i class="fas fa-info-circle text-yellow-600 mt-1 mr-2"></i>
+                                <div class="text-sm text-yellow-800">
+                                    Solo se puede extender la fecha de fin. Para acortar el contrato, use la opción "Devolver Vehículo".
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="mt-6 flex gap-3 pt-4 border-t">
+                        <button onclick="confirmReschedule(${contractId})" 
+                                class="bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg flex items-center">
+                            <i class="fas fa-calendar-check mr-2"></i>
+                            Confirmar Reprogramación
+                        </button>
+                        <button onclick="closeRescheduleModal()" 
+                                class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg flex items-center">
+                            <i class="fas fa-times mr-2"></i>
+                            Cancelar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    document.body.insertAdjacentHTML('beforeend', modalContent);
 }
 
 document.addEventListener('DOMContentLoaded', function() {
