@@ -1,0 +1,68 @@
+from pydantic import BaseModel, Field, field_validator
+from datetime import date
+import re
+
+MATRICULA_RE = re.compile(r"^[0-9]{4}[BCDFGHJKLMNPRSTVWXYZ]{3}$")
+
+# --------- Entidades sencillas (solo lo necesario para el formulario) ----------
+class EmpresaOut(BaseModel):
+    id_empresa: int
+    entidad: str
+
+class VehiculoOut(BaseModel):
+    id_vehiculo: int
+    modelo: str
+    matricula: str
+
+class VehiculoIn(BaseModel):
+    marca: str | None = None
+    modelo: str
+    matricula: str
+    kms: int | None = None
+
+    @field_validator("matricula")
+    @classmethod
+    def _chk_matricula(cls, v):
+        if not MATRICULA_RE.match(v):
+            raise ValueError("Formato de matrícula no válido")
+        return v
+
+class ClienteIn(BaseModel):
+    nombre: str
+    apellido: str | None = None
+    dni: str | None = None
+    domicilio: str | None = None
+    poblacion: str | None = None
+    provincia: str | None = None
+    cp: str | None = None
+
+class ClienteOut(ClienteIn):
+    id_cliente: int
+
+class ContratoCreate(BaseModel):
+    id_empresa: int
+    id_cliente: int
+    id_vehiculo: int
+    id_empleado: int | None = None
+    fecha_inicio: date
+    fecha_prevfin: date
+
+    @field_validator("fecha_prevfin")
+    @classmethod
+    def _chk_fechas(cls, v, info):
+        # Fast check; Postgres también tiene CHECK
+        if "fecha_inicio" in info.data and v < info.data["fecha_inicio"]:
+            raise ValueError("fecha_prevfin debe ser >= fecha_inicio")
+        return v
+
+class ContratoOut(BaseModel):
+    id_contrato: int
+    id_empresa: int
+    id_cliente: int
+    id_vehiculo: int
+    fecha_inicio: date
+    fecha_prevfin: date
+    fecha_realfin: date | None = None
+
+class DevolucionUpdate(BaseModel):
+    fecha_realfin: date

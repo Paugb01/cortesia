@@ -1,0 +1,93 @@
+from sqlalchemy import (
+    BigInteger, Boolean, CheckConstraint, Column, Date, Enum, ForeignKey,
+    Integer, Text, UniqueConstraint, TIMESTAMP, text
+)
+from sqlalchemy.orm import relationship, Mapped, mapped_column
+from .db import Base
+import enum
+
+class ContratoAccion(str, enum.Enum):
+    CREADO = "CREADO"
+    MODIFICADO = "MODIFICADO"
+    DEVUELTO = "DEVUELTO"
+    ANULADO = "ANULADO"
+
+class Entidad(Base):
+    __tablename__ = "entidades"
+    id_empresa: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    entidad:    Mapped[str] = mapped_column(Text, nullable=False)
+    cif:        Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    domicilio:  Mapped[str | None] = mapped_column(Text)
+    poblacion:  Mapped[str | None] = mapped_column(Text)
+    provincia:  Mapped[str | None] = mapped_column(Text)
+    cp:         Mapped[str | None] = mapped_column(Text)
+    telefono:   Mapped[str | None] = mapped_column(Text)
+    activo:     Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    creado_en:  Mapped[str] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
+
+class Cliente(Base):
+    __tablename__ = "clientes"
+    id_cliente: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    nombre:     Mapped[str] = mapped_column(Text, nullable=False)
+    apellido:   Mapped[str | None] = mapped_column(Text)
+    dni:        Mapped[str | None] = mapped_column(Text, unique=True)
+    domicilio:  Mapped[str | None] = mapped_column(Text)
+    poblacion:  Mapped[str | None] = mapped_column(Text)
+    provincia:  Mapped[str | None] = mapped_column(Text)
+    cp:         Mapped[str | None] = mapped_column(Text)
+    creado_en:  Mapped[str] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
+
+class Empleado(Base):
+    __tablename__ = "empleados"
+    id_empleado: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    nombre:   Mapped[str] = mapped_column(Text, nullable=False)
+    apellido: Mapped[str | None] = mapped_column(Text)
+    puesto:   Mapped[str | None] = mapped_column(Text)
+    creado_en:Mapped[str] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
+
+class Vehiculo(Base):
+    __tablename__ = "vehiculos"
+    id_vehiculo: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    marca:    Mapped[str | None] = mapped_column(Text)
+    modelo:   Mapped[str] = mapped_column(Text, nullable=False)
+    matricula:Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    estado:   Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'disponible'"))
+    kms:      Mapped[int | None] = mapped_column(Integer)
+    creado_en:Mapped[str] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
+    __table_args__ = (
+        CheckConstraint("estado in ('disponible','no disponible')", name="chk_estado"),
+        CheckConstraint("matricula ~ '^[0-9]{4}[BCDFGHJKLMNPRSTVWXYZ]{3}$'", name="chk_matricula_es"),
+    )
+
+class Contrato(Base):
+    __tablename__ = "contratos"
+    id_contrato: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id_empresa:  Mapped[int] = mapped_column(ForeignKey("entidades.id_empresa"), nullable=False)
+    id_cliente:  Mapped[int] = mapped_column(ForeignKey("clientes.id_cliente"), nullable=False)
+    id_vehiculo: Mapped[int] = mapped_column(ForeignKey("vehiculos.id_vehiculo"), nullable=False)
+    id_empleado: Mapped[int | None] = mapped_column(ForeignKey("empleados.id_empleado"))
+    fecha_inicio:  Mapped[str] = mapped_column(Date, nullable=False)
+    fecha_prevfin: Mapped[str] = mapped_column(Date, nullable=False)
+    fecha_realfin: Mapped[str | None] = mapped_column(Date)
+    creado_en:     Mapped[str] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
+
+    empresa    = relationship("Entidad")
+    cliente    = relationship("Cliente")
+    vehiculo   = relationship("Vehiculo")
+    empleado   = relationship("Empleado")
+
+class TipoIncidencia(Base):
+    __tablename__ = "tipo_incidencias"
+    id_tipo:     Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    descripcion: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+
+class Incidencia(Base):
+    __tablename__ = "incidencias"
+    id_incidencia: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id_contrato:   Mapped[int] = mapped_column(ForeignKey("contratos.id_contrato"), nullable=False)
+    id_tipo:       Mapped[int] = mapped_column(ForeignKey("tipo_incidencias.id_tipo"), nullable=False)
+    comentarios:   Mapped[str | None] = mapped_column(Text)
+    creado_en:     Mapped[str] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
+
+    contrato  = relationship("Contrato")
+    tipo      = relationship("TipoIncidencia")
