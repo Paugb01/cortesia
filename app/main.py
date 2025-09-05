@@ -22,8 +22,7 @@ except ImportError:
 import os
 
 # Crear tablas si no existen (útil en piloto; en prod usar migraciones)
-# Commented out for MVP - will be enabled once database is configured
-# Base.metadata.create_all(bind=engine)
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Contratos Vehículo de Cortesía")
 
@@ -36,6 +35,12 @@ app.add_middleware(
     allow_headers=["*"],
     allow_credentials=True,
 )
+
+# ------ Health Check Endpoint ------
+
+@app.get("/health")
+def health_check():
+    return {"status": "healthy", "service": "cortesia-api"}
 
 # ------ Endpoints básicos para el formulario ------
 
