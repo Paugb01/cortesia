@@ -816,18 +816,18 @@ async function loadVehiclesDashboard() {
 }
 
 function renderVehiclesDashboard(vehiculos) {
-    // Sort vehicles: en uso first, then disponibles, then vendidos
-    const vehiculosSorted = [...vehiculos].sort((a, b) => {
+    // Filter out sold vehicles - they should not be visible in the dashboard
+    const vehiculosActivos = vehiculos.filter(v => v.estado !== 'vendido');
+    
+    // Sort vehicles: en uso first, then disponibles
+    const vehiculosSorted = [...vehiculosActivos].sort((a, b) => {
         if (a.en_uso && !b.en_uso) return -1;
         if (!a.en_uso && b.en_uso) return 1;
-        if (a.estado === 'vendido' && b.estado !== 'vendido') return 1;
-        if (a.estado !== 'vendido' && b.estado === 'vendido') return -1;
         return 0;
     });
     
-    const disponibles = vehiculos.filter(v => !v.en_uso && v.estado === 'disponible');
-    const enUso = vehiculos.filter(v => v.en_uso);
-    const vendidos = vehiculos.filter(v => v.estado === 'vendido');
+    const disponibles = vehiculosActivos.filter(v => !v.en_uso && v.estado === 'disponible');
+    const enUso = vehiculosActivos.filter(v => v.en_uso);
     
     return `
         <div class="max-w-7xl mx-auto">
@@ -842,7 +842,7 @@ function renderVehiclesDashboard(vehiculos) {
             </div>
             
             <!-- Summary Stats -->
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
                 <div class="bg-green-50 border-l-4 border-green-500 p-6 rounded-lg">
                     <div class="flex items-center">
                         <div class="flex-shrink-0">
@@ -867,26 +867,14 @@ function renderVehiclesDashboard(vehiculos) {
                     </div>
                 </div>
                 
-                <div class="bg-yellow-50 border-l-4 border-yellow-500 p-6 rounded-lg">
-                    <div class="flex items-center">
-                        <div class="flex-shrink-0">
-                            <i class="fas fa-tag text-2xl text-yellow-600"></i>
-                        </div>
-                        <div class="ml-4">
-                            <div class="text-2xl font-bold text-yellow-600">${vendidos.length}</div>
-                            <div class="text-sm text-gray-600">Vendidos</div>
-                        </div>
-                    </div>
-                </div>
-                
                 <div class="bg-gray-50 border-l-4 border-gray-500 p-6 rounded-lg">
                     <div class="flex items-center">
                         <div class="flex-shrink-0">
                             <i class="fas fa-list text-2xl text-gray-600"></i>
                         </div>
                         <div class="ml-4">
-                            <div class="text-2xl font-bold text-gray-600">${vehiculos.length}</div>
-                            <div class="text-sm text-gray-600">Total</div>
+                            <div class="text-2xl font-bold text-gray-600">${vehiculosActivos.length}</div>
+                            <div class="text-sm text-gray-600">Total Activos</div>
                         </div>
                     </div>
                 </div>
@@ -901,17 +889,9 @@ function renderVehiclesDashboard(vehiculos) {
 }
 
 function renderVehicleCard(vehiculo) {
-    const statusColor = vehiculo.estado === 'vendido' ? 'border-yellow-500 bg-yellow-50' : 
-                       vehiculo.en_uso ? 'border-blue-500 bg-blue-50' : 
-                       'border-green-500 bg-green-50';
-    
-    const statusIcon = vehiculo.estado === 'vendido' ? 'fas fa-tag text-yellow-600' :
-                      vehiculo.en_uso ? 'fas fa-user text-blue-600' : 
-                      'fas fa-check-circle text-green-600';
-    
-    const statusText = vehiculo.estado === 'vendido' ? 'Vendido' :
-                      vehiculo.en_uso ? 'En Uso' : 
-                      'Disponible';
+    const statusColor = vehiculo.en_uso ? 'border-blue-500 bg-blue-50' : 'border-green-500 bg-green-50';
+    const statusIcon = vehiculo.en_uso ? 'fas fa-user text-blue-600' : 'fas fa-check-circle text-green-600';
+    const statusText = vehiculo.en_uso ? 'En Uso' : 'Disponible';
     
     return `
         <div class="border-2 ${statusColor} rounded-lg p-6 shadow-lg">
@@ -961,15 +941,6 @@ function renderVehicleCard(vehiculo) {
                             class="w-full bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
                         <i class="fas fa-tag mr-2"></i>Marcar como Vendido
                     </button>
-                </div>
-            ` : ''}
-            
-            ${vehiculo.estado === 'vendido' ? `
-                <div class="mt-4 pt-4 border-t border-yellow-200">
-                    <div class="flex items-center text-yellow-700 text-sm">
-                        <i class="fas fa-info-circle mr-2"></i>
-                        <span>Este vehículo ha sido vendido</span>
-                    </div>
                 </div>
             ` : ''}
         </div>
