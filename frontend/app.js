@@ -396,6 +396,158 @@ function showActiveContracts() {
     document.getElementById('contentArea').innerHTML = renderActiveContracts();
 }
 
+function showVehiclesDashboard() {
+    console.log('🚗 [VIEW CHANGE] showVehiclesDashboard() - Loading vehicles dashboard');
+    console.log('   ↳ Previous view:', currentView);
+    console.log('   ↳ Timestamp:', new Date().toLocaleString());
+    currentView = 'vehiclesDashboard';
+    loadVehiclesDashboard();
+}
+
+async function loadVehiclesDashboard() {
+    try {
+        console.log('📊 [API REQUEST] Loading vehicles data...');
+        const vehiculos = await fetchData('/vehiculos');
+        if (vehiculos) {
+            console.log('   ✅ Vehicles data loaded:', vehiculos.length, 'vehicles');
+            document.getElementById('contentArea').innerHTML = renderVehiclesDashboard(vehiculos);
+        }
+    } catch (error) {
+        console.error('❌ [ERROR] Failed to load vehicles dashboard:', error);
+        showNotification('Error', 'No se pudieron cargar los vehículos', 'error');
+    }
+}
+
+function renderVehiclesDashboard(vehiculos) {
+    const disponibles = vehiculos.filter(v => !v.en_uso);
+    const enUso = vehiculos.filter(v => v.en_uso);
+    const noDisponibles = vehiculos.filter(v => v.estado === 'no disponible');
+    
+    return `
+        <div class="max-w-7xl mx-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-3xl font-bold text-gray-800 flex items-center">
+                    <i class="fas fa-cars mr-3 text-purple-600"></i>
+                    Dashboard de Vehículos
+                </h2>
+                <button onclick="showWelcome()" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg">
+                    <i class="fas fa-arrow-left mr-2"></i>Volver
+                </button>
+            </div>
+            
+            <!-- Summary Stats -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                <div class="bg-green-50 border-l-4 border-green-500 p-6 rounded-lg">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-check-circle text-2xl text-green-600"></i>
+                        </div>
+                        <div class="ml-4">
+                            <div class="text-2xl font-bold text-green-600">${disponibles.length}</div>
+                            <div class="text-sm text-gray-600">Disponibles</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-blue-50 border-l-4 border-blue-500 p-6 rounded-lg">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-car text-2xl text-blue-600"></i>
+                        </div>
+                        <div class="ml-4">
+                            <div class="text-2xl font-bold text-blue-600">${enUso.length}</div>
+                            <div class="text-sm text-gray-600">En Uso</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-red-50 border-l-4 border-red-500 p-6 rounded-lg">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-times-circle text-2xl text-red-600"></i>
+                        </div>
+                        <div class="ml-4">
+                            <div class="text-2xl font-bold text-red-600">${noDisponibles.length}</div>
+                            <div class="text-sm text-gray-600">No Disponibles</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-gray-50 border-l-4 border-gray-500 p-6 rounded-lg">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-list text-2xl text-gray-600"></i>
+                        </div>
+                        <div class="ml-4">
+                            <div class="text-2xl font-bold text-gray-600">${vehiculos.length}</div>
+                            <div class="text-sm text-gray-600">Total</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Vehicles Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                ${vehiculos.map(vehiculo => renderVehicleCard(vehiculo)).join('')}
+            </div>
+        </div>
+    `;
+}
+
+function renderVehicleCard(vehiculo) {
+    const statusColor = vehiculo.en_uso ? 'border-blue-500 bg-blue-50' : 
+                       vehiculo.estado === 'no disponible' ? 'border-red-500 bg-red-50' : 
+                       'border-green-500 bg-green-50';
+    
+    const statusIcon = vehiculo.en_uso ? 'fas fa-user text-blue-600' : 
+                      vehiculo.estado === 'no disponible' ? 'fas fa-times-circle text-red-600' : 
+                      'fas fa-check-circle text-green-600';
+    
+    const statusText = vehiculo.en_uso ? 'En Uso' : 
+                      vehiculo.estado === 'no disponible' ? 'No Disponible' : 
+                      'Disponible';
+    
+    return `
+        <div class="border-2 ${statusColor} rounded-lg p-6 shadow-lg">
+            <div class="flex justify-between items-start mb-4">
+                <div class="flex-1">
+                    <h3 class="text-lg font-bold text-gray-800 mb-2">
+                        ${vehiculo.marca ? vehiculo.marca + ' ' : ''}${vehiculo.modelo}
+                    </h3>
+                    <div class="text-xl font-mono text-gray-700 bg-white px-3 py-1 rounded border">
+                        ${vehiculo.matricula}
+                    </div>
+                </div>
+                <div class="flex flex-col items-end">
+                    <div class="flex items-center mb-2">
+                        <i class="${statusIcon} mr-2"></i>
+                        <span class="font-semibold text-sm">${statusText}</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="space-y-2 text-sm text-gray-600">
+                ${vehiculo.kms ? `<div><i class="fas fa-tachometer-alt mr-2"></i>${vehiculo.kms.toLocaleString()} km</div>` : ''}
+                <div><i class="fas fa-calendar mr-2"></i>Registrado: ${formatDate(vehiculo.creado_en)}</div>
+            </div>
+            
+            ${vehiculo.contrato_activo ? `
+                <div class="mt-4 pt-4 border-t border-gray-200">
+                    <h4 class="font-semibold text-gray-700 mb-2">
+                        <i class="fas fa-file-contract mr-2"></i>Contrato Activo
+                    </h4>
+                    <div class="space-y-1 text-sm text-gray-600">
+                        <div><i class="fas fa-user mr-2"></i>${vehiculo.contrato_activo.cliente}</div>
+                        <div><i class="fas fa-building mr-2"></i>${vehiculo.contrato_activo.empresa}</div>
+                        <div><i class="fas fa-calendar-alt mr-2"></i>Inicio: ${formatDate(vehiculo.contrato_activo.fecha_inicio)}</div>
+                        <div><i class="fas fa-calendar-check mr-2"></i>Fin prev.: ${formatDate(vehiculo.contrato_activo.fecha_prevfin)}</div>
+                    </div>
+                </div>
+            ` : ''}
+        </div>
+    `;
+}
+
 // Form handlers
 async function handleContractSubmit(e) {
     e.preventDefault();
@@ -493,11 +645,13 @@ document.addEventListener('DOMContentLoaded', function() {
     // Check if buttons exist
     const btnNuevoContrato = document.getElementById('btnNuevoContrato');
     const btnNuevoVehiculo = document.getElementById('btnNuevoVehiculo');
+    const btnVerVehiculos = document.getElementById('btnVerVehiculos');
     const btnVerContratos = document.getElementById('btnVerContratos');
     
     console.log('🔍 [BUTTON CHECK] Button elements found:', {
         btnNuevoContrato: !!btnNuevoContrato,
         btnNuevoVehiculo: !!btnNuevoVehiculo,
+        btnVerVehiculos: !!btnVerVehiculos,
         btnVerContratos: !!btnVerContratos
     });
     
@@ -519,6 +673,16 @@ document.addEventListener('DOMContentLoaded', function() {
             console.log('   ↳ Current view:', currentView);
             e.preventDefault();
             showNewVehicleForm();
+        });
+    }
+    
+    if (btnVerVehiculos) {
+        btnVerVehiculos.addEventListener('click', function(e) {
+            console.log('🟣 [BUTTON CLICK] Ver Vehículos - User clicked "View Vehicles" button');
+            console.log('   ↳ Timestamp:', new Date().toLocaleString());
+            console.log('   ↳ Current view:', currentView);
+            e.preventDefault();
+            showVehiclesDashboard();
         });
     }
     

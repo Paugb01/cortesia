@@ -54,6 +54,56 @@ def vehiculos_disponibles(db: Session = Depends(get_db)):
     rows = crud.vehiculos_disponibles(db)
     return [{"id_vehiculo": v.id_vehiculo, "modelo": v.modelo, "matricula": v.matricula} for v in rows]
 
+@app.get("/vehiculos")
+def listar_todos_vehiculos(db: Session = Depends(get_db)):
+    # Get all vehicles with their contract status
+    query = db.query(
+        models.Vehiculo.id_vehiculo,
+        models.Vehiculo.marca,
+        models.Vehiculo.modelo,
+        models.Vehiculo.matricula,
+        models.Vehiculo.estado,
+        models.Vehiculo.kms,
+        models.Vehiculo.creado_en
+    ).all()
+    
+    vehiculos = []
+    for v in query:
+        # Check if vehicle has active contracts
+        contrato_activo = db.query(models.Contrato).filter(
+            models.Contrato.id_vehiculo == v.id_vehiculo,
+            models.Contrato.fecha_realfin == None
+        ).first()
+        
+        vehiculo_data = {
+            "id_vehiculo": v.id_vehiculo,
+            "marca": v.marca,
+            "modelo": v.modelo,
+            "matricula": v.matricula,
+            "estado": v.estado,
+            "kms": v.kms,
+            "creado_en": v.creado_en.isoformat() if v.creado_en else None,
+            "en_uso": contrato_activo is not None,
+            "contrato_activo": None
+        }
+        
+        if contrato_activo:
+            # Get client and company info for active contract
+            cliente = db.query(models.Cliente).filter(models.Cliente.id_cliente == contrato_activo.id_cliente).first()
+            empresa = db.query(models.Entidad).filter(models.Entidad.id_empresa == contrato_activo.id_empresa).first()
+            
+            vehiculo_data["contrato_activo"] = {
+                "id_contrato": contrato_activo.id_contrato,
+                "cliente": f"{cliente.nombre} {cliente.apellido or ''}".strip() if cliente else "N/A",
+                "empresa": empresa.entidad if empresa else "N/A",
+                "fecha_inicio": contrato_activo.fecha_inicio.isoformat() if contrato_activo.fecha_inicio else None,
+                "fecha_prevfin": contrato_activo.fecha_prevfin.isoformat() if contrato_activo.fecha_prevfin else None
+            }
+        
+        vehiculos.append(vehiculo_data)
+    
+    return vehiculos
+
 @app.post("/vehiculos", response_model=VehiculoOut, status_code=201)
 def crear_vehiculo(dto: VehiculoIn, db: Session = Depends(get_db)):
     vehiculo = crud.crear_vehiculo(db, dto)
