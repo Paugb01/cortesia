@@ -341,8 +341,20 @@ class ContractPDFGenerator:
                     .then(response => response.json())
                     .then(data => {{
                         if (data.success) {{
-                            alert('Contrato firmado exitosamente!');
-                            window.location.href = '/contract-completed.html';
+                            alert('¡Contrato firmado exitosamente! Esta ventana se cerrará automáticamente.');
+                            
+                            // Close window after a brief delay to allow user to see the message
+                            setTimeout(() => {{
+                                // Try to close the window
+                                if (window.opener) {{
+                                    window.close();
+                                }} else {{
+                                    // If window.opener is not available, try alternative methods
+                                    window.close();
+                                    // If all else fails, redirect to a closing page
+                                    window.location.replace('about:blank');
+                                }}
+                            }}, 2000); // 2 second delay
                         }} else {{
                             alert('Error al guardar la firma: ' + data.message);
                         }}

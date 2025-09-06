@@ -673,14 +673,12 @@ async function loadActiveContracts() {
 
 function closeContractModal() {
     console.log('🔄 [MODAL] Attempting to close contract modal');
-    alert('Close button clicked!'); // Temporary debug alert
     const modal = document.getElementById('contractModal');
     if (modal) {
         console.log('✅ [MODAL] Contract modal found and removing');
         modal.remove();
     } else {
         console.log('❌ [MODAL] Contract modal not found');
-        alert('Modal element not found!');
     }
 }
 
