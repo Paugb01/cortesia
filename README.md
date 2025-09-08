@@ -39,6 +39,8 @@ python -m http.server 8080
 
 ### **Key Features**
 - ✅ **Contract Management** - Create, track, and close vehicle contracts
+- ✅ **PDF Generation** - Professional contract documents with digital signatures
+- ✅ **Digital Signatures** - HTML5 canvas signature pad with visual overlay
 - ✅ **Vehicle Fleet** - Register and manage vehicle availability
 - ✅ **Client Database** - Customer information management
 - ✅ **Automatic Status** - Vehicles auto-update availability
@@ -49,6 +51,8 @@ python -m http.server 8080
 
 ### **For Sales Teams**
 - 🔥 **Fast Contract Creation** - Under 2 minutes per contract
+- 📄 **Instant PDF Generation** - Professional contract documents
+- ✍️ **Digital Signatures** - Canvas signature pad with visual overlay
 - 🎯 **One-Screen Interface** - All tools in one place
 - 📱 **Mobile Responsive** - Works on tablets and phones
 - ⚡ **Real-time Validation** - Prevents errors automatically
@@ -90,6 +94,9 @@ POST   /vehiculos                   # Register new vehicle
 POST   /clientes                    # Create new client
 POST   /contratos                   # Create new contract
 PATCH  /contratos/{id}/devolver      # Return vehicle
+GET    /contratos/{id}/pdf          # Generate contract PDF
+GET    /contratos/{id}/signature    # Digital signature pad
+POST   /contratos/{id}/signature    # Save digital signature
 GET    /health                      # Health check
 GET    /docs                        # API documentation
 ```
@@ -118,6 +125,10 @@ cortesia/
 ├── 🐳 docker-compose.prod.yml     # Production configuration
 ├── 🏗️ Dockerfile                   # API container definition
 ├── 🚀 docker-deploy.bat           # One-click deployment
+├── 📚 docs/                       # Documentation
+│   ├── API.md                    # API documentation
+│   ├── PDF_SYSTEM.md             # PDF & signature system
+│   └── DEPLOYMENT.md             # Deployment guide
 ├── 
 ├── app/                           # 🐍 FastAPI Backend
 │   ├── main.py                   # API application
@@ -125,6 +136,7 @@ cortesia/
 │   ├── crud.py                   # Business logic
 │   ├── schemas.py                # API validation
 │   ├── db.py                     # Database connection
+│   ├── pdf_generator.py          # PDF & signature system
 │   └── requirements.txt          # Python dependencies
 │
 ├── frontend/                     # 🌐 Web Interface
