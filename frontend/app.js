@@ -524,6 +524,10 @@ function renderContractRow(contrato) {
                             class="text-blue-600 hover:text-blue-900 p-1" title="Ver detalles">
                         <i class="fas fa-eye"></i>
                     </button>
+                    <button onclick="manageContractImages(${contrato.id_contrato})" 
+                            class="text-purple-600 hover:text-purple-900 p-1" title="Gestionar imágenes">
+                        <i class="fas fa-images"></i>
+                    </button>
                     <button onclick="downloadContractPDF(${contrato.id_contrato})" 
                             class="text-red-600 hover:text-red-900 p-1" title="Descargar PDF">
                         <i class="fas fa-file-pdf"></i>
@@ -1718,4 +1722,391 @@ function addPDFButtonToContract(contractElement, contratoId) {
         
         actionsDiv.appendChild(pdfButton);
     }
+}
+
+// ------ Contract Image Management Functions ------
+
+let currentContractId = null;
+let currentImages = [];
+
+async function manageContractImages(contractId) {
+    console.log('📸 [IMAGE MANAGEMENT] Opening image manager for contract:', contractId);
+    currentContractId = contractId;
+    
+    try {
+        // Load contract images
+        await loadContractImages();
+        
+        // Show the image management modal
+        showImageManagementModal();
+        
+    } catch (error) {
+        console.error('❌ [IMAGE MANAGEMENT] Error loading contract images:', error);
+        showNotification('Error', 'Error al cargar las imágenes del contrato', 'error');
+    }
+}
+
+async function loadContractImages() {
+    try {
+        console.log('📊 [API REQUEST] Loading contract images for contract:', currentContractId);
+        const response = await fetch(`${API_BASE}/contratos/${currentContractId}/images`);
+        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+        
+        currentImages = await response.json();
+        console.log('   ✅ Contract images loaded:', currentImages.length, 'images');
+        
+        // Update the images display if modal is open
+        if (document.getElementById('imageManagementModal')) {
+            updateImagesDisplay();
+        }
+        
+    } catch (error) {
+        console.error('❌ [API REQUEST] Error loading contract images:', error);
+        currentImages = [];
+        throw error;
+    }
+}
+
+function showImageManagementModal() {
+    const modal = `
+        <div class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50" id="imageManagementModal">
+            <div class="relative top-20 mx-auto p-5 border w-11/12 max-w-4xl shadow-lg rounded-md bg-white">
+                <div class="mt-3">
+                    <!-- Header -->
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-lg font-medium text-gray-900 flex items-center">
+                            <i class="fas fa-images mr-3 text-purple-600"></i>
+                            Gestión de Imágenes - Contrato #${currentContractId}
+                        </h3>
+                        <button onclick="closeImageManagementModal()" class="text-gray-400 hover:text-gray-600">
+                            <i class="fas fa-times text-xl"></i>
+                        </button>
+                    </div>
+
+                    <!-- Upload Section -->
+                    <div class="mb-6 p-4 bg-gray-50 rounded-lg">
+                        <h4 class="text-md font-medium text-gray-800 mb-3 flex items-center">
+                            <i class="fas fa-upload mr-2 text-blue-600"></i>
+                            Subir Nueva Imagen
+                        </h4>
+                        <form id="imageUploadForm" class="space-y-4">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Archivo de Imagen</label>
+                                    <input type="file" id="imageFile" accept="image/jpeg,image/jpg,image/png,image/webp" 
+                                           class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" required>
+                                    <p class="text-xs text-gray-500 mt-1">Máximo 10MB. Formatos: JPEG, PNG, WebP</p>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Tipo de Imagen</label>
+                                    <select id="imageType" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                        <option value="">Seleccionar tipo...</option>
+                                        <option value="antes">Antes (Entrega)</option>
+                                        <option value="despues">Después (Devolución)</option>
+                                        <option value="danos">Daños</option>
+                                        <option value="general">General</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Descripción (Opcional)</label>
+                                <textarea id="imageDescription" placeholder="Describe la imagen..." 
+                                         class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" rows="2"></textarea>
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center">
+                                    <i class="fas fa-upload mr-2"></i>
+                                    Subir Imagen
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Images Display -->
+                    <div id="imagesContainer">
+                        <h4 class="text-md font-medium text-gray-800 mb-3 flex items-center">
+                            <i class="fas fa-photo-video mr-2 text-green-600"></i>
+                            Imágenes del Contrato
+                            <span id="imageCount" class="ml-2 bg-gray-100 text-gray-800 text-sm font-medium px-2 py-1 rounded-full">0</span>
+                        </h4>
+                        <div id="imagesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <!-- Images will be loaded here -->
+                        </div>
+                    </div>
+
+                    <!-- Footer -->
+                    <div class="flex justify-end mt-6 pt-4 border-t">
+                        <button onclick="closeImageManagementModal()" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg">
+                            <i class="fas fa-times mr-2"></i>
+                            Cerrar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    document.body.insertAdjacentHTML('beforeend', modal);
+    
+    // Setup event listeners
+    setupImageManagementEvents();
+    
+    // Load and display current images
+    updateImagesDisplay();
+}
+
+function setupImageManagementEvents() {
+    // Form submission
+    document.getElementById('imageUploadForm').addEventListener('submit', handleImageUpload);
+    
+    // Close modal when clicking outside
+    document.getElementById('imageManagementModal').addEventListener('click', function(e) {
+        if (e.target.id === 'imageManagementModal') {
+            closeImageManagementModal();
+        }
+    });
+}
+
+async function handleImageUpload(event) {
+    event.preventDefault();
+    
+    const fileInput = document.getElementById('imageFile');
+    const typeSelect = document.getElementById('imageType');
+    const descriptionInput = document.getElementById('imageDescription');
+    
+    const file = fileInput.files[0];
+    const type = typeSelect.value;
+    const description = descriptionInput.value.trim();
+    
+    if (!file || !type) {
+        showNotification('Error', 'Por favor selecciona un archivo y tipo de imagen', 'error');
+        return;
+    }
+    
+    // Validate file size
+    if (file.size > 10 * 1024 * 1024) {
+        showNotification('Error', 'El archivo es demasiado grande. Máximo 10MB', 'error');
+        return;
+    }
+    
+    // Show loading state
+    const submitButton = event.target.querySelector('button[type="submit"]');
+    const originalText = submitButton.innerHTML;
+    submitButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Subiendo...';
+    submitButton.disabled = true;
+    
+    try {
+        console.log('📤 [IMAGE UPLOAD] Uploading image:', file.name, 'Type:', type);
+        
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('tipo_imagen', type);
+        if (description) {
+            formData.append('descripcion', description);
+        }
+        
+        const response = await fetch(`${API_BASE}/contratos/${currentContractId}/images`, {
+            method: 'POST',
+            body: formData
+        });
+        
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+        }
+        
+        const result = await response.json();
+        console.log('   ✅ Image uploaded successfully:', result);
+        
+        showNotification('Éxito', 'Imagen subida correctamente', 'success');
+        
+        // Reset form
+        fileInput.value = '';
+        typeSelect.value = '';
+        descriptionInput.value = '';
+        
+        // Reload images
+        await loadContractImages();
+        
+    } catch (error) {
+        console.error('❌ [IMAGE UPLOAD] Error uploading image:', error);
+        showNotification('Error', 'Error al subir la imagen: ' + error.message, 'error');
+    } finally {
+        // Restore button state
+        submitButton.innerHTML = originalText;
+        submitButton.disabled = false;
+    }
+}
+
+function updateImagesDisplay() {
+    const imageCount = document.getElementById('imageCount');
+    const imagesGrid = document.getElementById('imagesGrid');
+    
+    if (!imageCount || !imagesGrid) return;
+    
+    imageCount.textContent = currentImages.length;
+    
+    if (currentImages.length === 0) {
+        imagesGrid.innerHTML = `
+            <div class="col-span-full text-center py-8 text-gray-500">
+                <i class="fas fa-image text-4xl mb-3"></i>
+                <p>No hay imágenes para este contrato</p>
+            </div>
+        `;
+        return;
+    }
+    
+    imagesGrid.innerHTML = currentImages.map(image => renderImageCard(image)).join('');
+}
+
+function renderImageCard(image) {
+    const typeLabels = {
+        'antes': { text: 'Antes', color: 'bg-blue-100 text-blue-800' },
+        'despues': { text: 'Después', color: 'bg-green-100 text-green-800' },
+        'danos': { text: 'Daños', color: 'bg-red-100 text-red-800' },
+        'general': { text: 'General', color: 'bg-gray-100 text-gray-800' }
+    };
+    
+    const typeInfo = typeLabels[image.tipo_imagen] || typeLabels.general;
+    const imageUrl = `${API_BASE}/contratos/${image.id_contrato}/images/${image.id_imagen}`;
+    const createdDate = new Date(image.creado_en).toLocaleDateString('es-ES');
+    
+    return `
+        <div class="bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
+            <div class="relative mb-3">
+                <img src="${imageUrl}" alt="${image.descripcion || 'Imagen del contrato'}" 
+                     class="w-full h-48 object-cover rounded-lg cursor-pointer"
+                     onclick="viewFullImage('${imageUrl}', '${image.descripcion || 'Imagen del contrato'}')">
+                <div class="absolute top-2 right-2">
+                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${typeInfo.color}">
+                        ${typeInfo.text}
+                    </span>
+                </div>
+            </div>
+            
+            <div class="space-y-2">
+                ${image.descripcion ? `<p class="text-sm text-gray-700">${image.descripcion}</p>` : ''}
+                <p class="text-xs text-gray-500">
+                    <i class="fas fa-calendar mr-1"></i>
+                    ${createdDate}
+                </p>
+            </div>
+            
+            <div class="flex justify-between items-center mt-3 pt-3 border-t">
+                <button onclick="editImage(${image.id_imagen})" class="text-blue-600 hover:text-blue-800 text-sm">
+                    <i class="fas fa-edit mr-1"></i>
+                    Editar
+                </button>
+                <button onclick="deleteImage(${image.id_imagen})" class="text-red-600 hover:text-red-800 text-sm">
+                    <i class="fas fa-trash mr-1"></i>
+                    Eliminar
+                </button>
+            </div>
+        </div>
+    `;
+}
+
+function viewFullImage(imageUrl, description) {
+    const modal = `
+        <div class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50" id="fullImageModal" onclick="closeFullImageModal()">
+            <div class="relative max-w-4xl max-h-full p-4">
+                <button onclick="closeFullImageModal()" class="absolute top-2 right-2 text-white bg-black bg-opacity-50 rounded-full p-2 hover:bg-opacity-75">
+                    <i class="fas fa-times"></i>
+                </button>
+                <img src="${imageUrl}" alt="${description}" class="max-w-full max-h-full object-contain rounded-lg">
+                ${description ? `<p class="text-white text-center mt-2">${description}</p>` : ''}
+            </div>
+        </div>
+    `;
+    
+    document.body.insertAdjacentHTML('beforeend', modal);
+}
+
+function closeFullImageModal() {
+    const modal = document.getElementById('fullImageModal');
+    if (modal) {
+        modal.remove();
+    }
+}
+
+async function editImage(imageId) {
+    const image = currentImages.find(img => img.id_imagen === imageId);
+    if (!image) return;
+    
+    const newType = prompt('Nuevo tipo de imagen:', image.tipo_imagen);
+    if (!newType || !['antes', 'despues', 'danos', 'general'].includes(newType)) {
+        showNotification('Error', 'Tipo de imagen no válido', 'error');
+        return;
+    }
+    
+    const newDescription = prompt('Nueva descripción:', image.descripcion || '');
+    
+    try {
+        console.log('📝 [IMAGE EDIT] Updating image:', imageId);
+        
+        const formData = new FormData();
+        formData.append('tipo_imagen', newType);
+        formData.append('descripcion', newDescription || '');
+        
+        const response = await fetch(`${API_BASE}/contratos/${currentContractId}/images/${imageId}`, {
+            method: 'PUT',
+            body: formData
+        });
+        
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+        }
+        
+        const result = await response.json();
+        console.log('   ✅ Image updated successfully:', result);
+        
+        showNotification('Éxito', 'Imagen actualizada correctamente', 'success');
+        
+        // Reload images
+        await loadContractImages();
+        
+    } catch (error) {
+        console.error('❌ [IMAGE EDIT] Error updating image:', error);
+        showNotification('Error', 'Error al actualizar la imagen: ' + error.message, 'error');
+    }
+}
+
+async function deleteImage(imageId) {
+    if (!confirm('¿Estás seguro de que quieres eliminar esta imagen? Esta acción no se puede deshacer.')) {
+        return;
+    }
+    
+    try {
+        console.log('🗑️ [IMAGE DELETE] Deleting image:', imageId);
+        
+        const response = await fetch(`${API_BASE}/contratos/${currentContractId}/images/${imageId}`, {
+            method: 'DELETE'
+        });
+        
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.detail || `HTTP error! status: ${response.status}`);
+        }
+        
+        console.log('   ✅ Image deleted successfully');
+        
+        showNotification('Éxito', 'Imagen eliminada correctamente', 'success');
+        
+        // Reload images
+        await loadContractImages();
+        
+    } catch (error) {
+        console.error('❌ [IMAGE DELETE] Error deleting image:', error);
+        showNotification('Error', 'Error al eliminar la imagen: ' + error.message, 'error');
+    }
+}
+
+function closeImageManagementModal() {
+    const modal = document.getElementById('imageManagementModal');
+    if (modal) {
+        modal.remove();
+    }
+    currentContractId = null;
+    currentImages = [];
 }
