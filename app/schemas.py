@@ -70,3 +70,22 @@ class ContratoOut(BaseModel):
 class DevolucionUpdate(BaseModel):
     fecha_realfin: date
     kms_devolucion: int | None = None
+
+class ContratoImagenOut(BaseModel):
+    id_imagen: int
+    id_contrato: int
+    tipo_imagen: str
+    filename: str
+    descripcion: str | None = None
+    creado_en: str
+
+class ContratoImagenUpload(BaseModel):
+    tipo_imagen: str = Field(..., description="Tipo de imagen: antes, despues, danos, general")
+    descripcion: str | None = None
+
+    @field_validator("tipo_imagen")
+    @classmethod
+    def _chk_tipo_imagen(cls, v):
+        if v not in ["antes", "despues", "danos", "general"]:
+            raise ValueError("tipo_imagen debe ser: antes, despues, danos, general")
+        return v

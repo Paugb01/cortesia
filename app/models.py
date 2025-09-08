@@ -104,3 +104,18 @@ class Incidencia(Base):
 
     contrato  = relationship("Contrato")
     tipo      = relationship("TipoIncidencia")
+
+class ContratoImagen(Base):
+    __tablename__ = "contrato_imagenes"
+    id_imagen:    Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id_contrato:  Mapped[int] = mapped_column(ForeignKey("contratos.id_contrato"), nullable=False)
+    tipo_imagen:  Mapped[str] = mapped_column(Text, nullable=False)  # 'antes', 'despues', 'danos', 'general'
+    filename:     Mapped[str] = mapped_column(Text, nullable=False)
+    descripcion:  Mapped[str | None] = mapped_column(Text)
+    creado_en:    Mapped[str] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
+    
+    __table_args__ = (
+        CheckConstraint("tipo_imagen in ('antes','despues','danos','general')", name="chk_tipo_imagen"),
+    )
+
+    contrato = relationship("Contrato")

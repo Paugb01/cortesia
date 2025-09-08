@@ -1,13 +1,17 @@
-from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi import FastAPI, Depends, HTTPException, status, File, UploadFile, Form
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse, HTMLResponse
+from fastapi.responses import StreamingResponse, HTMLResponse, FileResponse
 from sqlalchemy.orm import Session
 from datetime import datetime
-from typing import Dict
+from typing import Dict, List, Optional
 import base64
 import json
 import os
 import requests
+import uuid
+import shutil
+from pathlib import Path
+from PIL import Image
 
 # Handle both relative and absolute imports
 try:
@@ -15,7 +19,7 @@ try:
     from . import models, crud
     from .schemas import (
         EmpresaOut, VehiculoOut, ClienteIn, ClienteOut, VehiculoIn,
-        ContratoCreate, ContratoOut, DevolucionUpdate
+        ContratoCreate, ContratoOut, DevolucionUpdate, ContratoImagenOut, ContratoImagenUpload
     )
     from .pdf_generator import ContractPDFGenerator
 except ImportError:
@@ -24,7 +28,7 @@ except ImportError:
     import models, crud
     from schemas import (
         EmpresaOut, VehiculoOut, ClienteIn, ClienteOut, VehiculoIn,
-        ContratoCreate, ContratoOut, DevolucionUpdate
+        ContratoCreate, ContratoOut, DevolucionUpdate, ContratoImagenOut, ContratoImagenUpload
     )
     from pdf_generator import ContractPDFGenerator
 
@@ -685,3 +689,237 @@ def generate_signed_contract_pdf(contrato_id: int, db: Session = Depends(get_db)
     # This endpoint would combine the original contract PDF with saved signatures
     # For demo purposes, this returns the same PDF as the unsigned version
     return generate_contract_pdf(contrato_id, db)
+
+# ------ Contract Image Management Endpoints ------
+
+def validate_image_file(file: UploadFile) -> bool:
+    """Validate if the uploaded file is a valid image"""
+    allowed_types = ["image/jpeg", "image/jpg", "image/png", "image/webp"]
+    max_size = 10 * 1024 * 1024  # 10MB
+    
+    if file.content_type not in allowed_types:
+        return False
+    
+    if file.size and file.size > max_size:
+        return False
+        
+    return True
+
+def save_contract_image(contract_id: int, file: UploadFile, image_type: str, description: str = None) -> str:
+    """Save uploaded image to contract images directory"""
+    
+    # Create contract-specific directory
+    contract_dir = Path(f"/var/contract_images/contract_{contract_id}")
+    contract_dir.mkdir(parents=True, exist_ok=True)
+    
+    # Generate unique filename
+    file_extension = Path(file.filename).suffix.lower()
+    if not file_extension:
+        file_extension = ".jpg"  # default extension
+    
+    unique_filename = f"{image_type}_{uuid.uuid4()}{file_extension}"
+    file_path = contract_dir / unique_filename
+    
+    # Save file
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    
+    # Optimize image if it's too large
+    try:
+        with Image.open(file_path) as img:
+            # Convert to RGB if necessary
+            if img.mode in ("RGBA", "P"):
+                img = img.convert("RGB")
+            
+            # Resize if too large (max 1920x1920)
+            if img.width > 1920 or img.height > 1920:
+                img.thumbnail((1920, 1920), Image.Resampling.LANCZOS)
+                img.save(file_path, optimize=True, quality=85)
+    except Exception as e:
+        # If image processing fails, keep original file
+        print(f"Warning: Could not process image {file_path}: {e}")
+    
+    return unique_filename
+
+@app.post("/contratos/{contrato_id}/images", response_model=ContratoImagenOut)
+async def upload_contract_image(
+    contrato_id: int,
+    file: UploadFile = File(...),
+    tipo_imagen: str = Form(...),
+    descripcion: str = Form(None),
+    db: Session = Depends(get_db)
+):
+    """Upload an image for a contract"""
+    
+    # Validate contract exists
+    contrato = db.query(models.Contrato).filter(models.Contrato.id_contrato == contrato_id).first()
+    if not contrato:
+        raise HTTPException(status_code=404, detail="Contrato no encontrado")
+    
+    # Validate image type
+    if tipo_imagen not in ["antes", "despues", "danos", "general"]:
+        raise HTTPException(status_code=400, detail="tipo_imagen debe ser: antes, despues, danos, general")
+    
+    # Validate file
+    if not validate_image_file(file):
+        raise HTTPException(
+            status_code=400, 
+            detail="Archivo no válido. Solo se permiten imágenes JPEG, PNG o WebP menores a 10MB"
+        )
+    
+    try:
+        # Save image file
+        filename = save_contract_image(contrato_id, file, tipo_imagen, descripcion)
+        
+        # Save record in database
+        imagen_record = models.ContratoImagen(
+            id_contrato=contrato_id,
+            tipo_imagen=tipo_imagen,
+            filename=filename,
+            descripcion=descripcion
+        )
+        db.add(imagen_record)
+        db.commit()
+        db.refresh(imagen_record)
+        
+        return ContratoImagenOut(
+            id_imagen=imagen_record.id_imagen,
+            id_contrato=imagen_record.id_contrato,
+            tipo_imagen=imagen_record.tipo_imagen,
+            filename=imagen_record.filename,
+            descripcion=imagen_record.descripcion,
+            creado_en=imagen_record.creado_en.isoformat()
+        )
+        
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error al subir la imagen: {str(e)}")
+
+@app.get("/contratos/{contrato_id}/images", response_model=List[ContratoImagenOut])
+def get_contract_images(contrato_id: int, tipo_imagen: str = None, db: Session = Depends(get_db)):
+    """Get all images for a contract, optionally filtered by type"""
+    
+    # Validate contract exists
+    contrato = db.query(models.Contrato).filter(models.Contrato.id_contrato == contrato_id).first()
+    if not contrato:
+        raise HTTPException(status_code=404, detail="Contrato no encontrado")
+    
+    # Build query
+    query = db.query(models.ContratoImagen).filter(models.ContratoImagen.id_contrato == contrato_id)
+    
+    if tipo_imagen:
+        if tipo_imagen not in ["antes", "despues", "danos", "general"]:
+            raise HTTPException(status_code=400, detail="tipo_imagen debe ser: antes, despues, danos, general")
+        query = query.filter(models.ContratoImagen.tipo_imagen == tipo_imagen)
+    
+    imagenes = query.order_by(models.ContratoImagen.creado_en.desc()).all()
+    
+    return [
+        ContratoImagenOut(
+            id_imagen=img.id_imagen,
+            id_contrato=img.id_contrato,
+            tipo_imagen=img.tipo_imagen,
+            filename=img.filename,
+            descripcion=img.descripcion,
+            creado_en=img.creado_en.isoformat()
+        )
+        for img in imagenes
+    ]
+
+@app.get("/contratos/{contrato_id}/images/{image_id}")
+def get_contract_image(contrato_id: int, image_id: int, db: Session = Depends(get_db)):
+    """Serve a contract image file"""
+    
+    # Get image record
+    imagen = db.query(models.ContratoImagen).filter(
+        models.ContratoImagen.id_imagen == image_id,
+        models.ContratoImagen.id_contrato == contrato_id
+    ).first()
+    
+    if not imagen:
+        raise HTTPException(status_code=404, detail="Imagen no encontrada")
+    
+    # Build file path
+    file_path = Path(f"/var/contract_images/contract_{contrato_id}/{imagen.filename}")
+    
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="Archivo de imagen no encontrado")
+    
+    return FileResponse(
+        path=str(file_path),
+        media_type="image/jpeg",
+        filename=imagen.filename
+    )
+
+@app.delete("/contratos/{contrato_id}/images/{image_id}")
+def delete_contract_image(contrato_id: int, image_id: int, db: Session = Depends(get_db)):
+    """Delete a contract image"""
+    
+    # Get image record
+    imagen = db.query(models.ContratoImagen).filter(
+        models.ContratoImagen.id_imagen == image_id,
+        models.ContratoImagen.id_contrato == contrato_id
+    ).first()
+    
+    if not imagen:
+        raise HTTPException(status_code=404, detail="Imagen no encontrada")
+    
+    try:
+        # Delete file from filesystem
+        file_path = Path(f"/var/contract_images/contract_{contrato_id}/{imagen.filename}")
+        if file_path.exists():
+            file_path.unlink()
+        
+        # Delete record from database
+        db.delete(imagen)
+        db.commit()
+        
+        return {"success": True, "message": "Imagen eliminada correctamente"}
+        
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error al eliminar la imagen: {str(e)}")
+
+@app.put("/contratos/{contrato_id}/images/{image_id}", response_model=ContratoImagenOut)
+def update_contract_image(
+    contrato_id: int, 
+    image_id: int, 
+    tipo_imagen: str = Form(...),
+    descripcion: str = Form(None),
+    db: Session = Depends(get_db)
+):
+    """Update contract image metadata (type and description)"""
+    
+    # Validate image type
+    if tipo_imagen not in ["antes", "despues", "danos", "general"]:
+        raise HTTPException(status_code=400, detail="tipo_imagen debe ser: antes, despues, danos, general")
+    
+    # Get image record
+    imagen = db.query(models.ContratoImagen).filter(
+        models.ContratoImagen.id_imagen == image_id,
+        models.ContratoImagen.id_contrato == contrato_id
+    ).first()
+    
+    if not imagen:
+        raise HTTPException(status_code=404, detail="Imagen no encontrada")
+    
+    try:
+        # Update fields
+        imagen.tipo_imagen = tipo_imagen
+        imagen.descripcion = descripcion
+        
+        db.commit()
+        db.refresh(imagen)
+        
+        return ContratoImagenOut(
+            id_imagen=imagen.id_imagen,
+            id_contrato=imagen.id_contrato,
+            tipo_imagen=imagen.tipo_imagen,
+            filename=imagen.filename,
+            descripcion=imagen.descripcion,
+            creado_en=imagen.creado_en.isoformat()
+        )
+        
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error al actualizar la imagen: {str(e)}")
