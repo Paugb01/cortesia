@@ -7,6 +7,7 @@ from typing import Dict
 import base64
 import json
 import os
+import requests
 
 # Handle both relative and absolute imports
 try:
@@ -371,23 +372,54 @@ def generate_contract_pdf(contrato_id: int, signed: bool = False, db: Session = 
         'vehiculo_estado': vehiculo.estado if vehiculo else 'N/A'
     }
     
-    # Check for signature if signed version is requested
-    signature_path = None
-    if signed:
-        signature_file = f"/var/signatures/contract_{contrato_id}_signature.png"
-        if os.path.exists(signature_file):
-            signature_path = signature_file
+    # Always check for client signature - include it in both signed and unsigned PDFs
+    client_signature_data = None
+    has_signature = False
+    signature_type = None
+    
+    # Check for canvas signature
+    canvas_signature_file = f"/tmp/signatures/contract_{contrato_id}_signature.png"
+    docuseal_signature_file = f"/tmp/signatures/contract_{contrato_id}_docuseal.json"
+    
+    if os.path.exists(docuseal_signature_file):
+        has_signature = True
+        signature_type = "docuseal"
+        # For DocuSeal, we don't need image path since it's handled by DocuSeal
+        client_signature_data = {
+            'signature_type': 'docuseal',
+            'signed_at': datetime.now().isoformat()
+        }
+        print(f"Found DocuSeal signature: {docuseal_signature_file}")
+    elif os.path.exists(canvas_signature_file):
+        has_signature = True
+        signature_type = "canvas"
+        client_signature_data = {
+            'signature_type': 'canvas',
+            'signature_image_path': canvas_signature_file,
+            'signed_at': datetime.now().isoformat()
+        }
+        print(f"Found canvas signature: {canvas_signature_file}")
+    else:
+        print(f"No signature found for contract {contrato_id}")
+    
+    # Don't allow signed PDF generation if no signature exists
+    if signed and not has_signature:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No se puede generar PDF firmado - el cliente aún no ha firmado el contrato"
+        )
     
     # Generate PDF
     try:
         pdf_buffer = pdf_generator.generate_contract_pdf(
             contract_data, 
-            include_signature=signed and signature_path is not None,
-            signature_path=signature_path
+            include_client_signature=has_signature,  # Always include signature if it exists
+            client_signature_data=client_signature_data,
+            digitally_sign=signed  # Apply digital signature only if explicitly requested
         )
         
         # Determine filename
-        filename = f"contrato_{contrato_id}{'_firmado' if signed and signature_path else ''}.pdf"
+        filename = f"contrato_{contrato_id}{'_firmado' if signed and has_signature else ''}.pdf"
         
         return StreamingResponse(
             pdf_buffer,
@@ -420,6 +452,154 @@ def show_signature_pad(contrato_id: int, db: Session = Depends(get_db)):
     
     return HTMLResponse(content=signature_html, status_code=200)
 
+@app.get("/contratos/{contrato_id}/signature-status")
+async def get_contract_signature_status(contrato_id: int, db: Session = Depends(get_db)):
+    """Check if a contract has a client signature (canvas or DocuSeal)"""
+    contrato = db.query(models.Contrato).filter(models.Contrato.id_contrato == contrato_id).first()
+    if not contrato:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Contrato no encontrado"
+        )
+    
+    # Check for canvas signature file
+    canvas_signature_file = f"/tmp/signatures/contract_{contrato_id}_signature.png"
+    has_canvas_signature = os.path.exists(canvas_signature_file)
+    
+    # Check for DocuSeal signature file
+    docuseal_signature_file = f"/tmp/signatures/contract_{contrato_id}_docuseal.json"
+    has_docuseal_signature = os.path.exists(docuseal_signature_file)
+    
+    has_signature = has_canvas_signature or has_docuseal_signature
+    signature_type = None
+    signature_file = None
+    
+    if has_docuseal_signature:
+        signature_type = "docuseal"
+        signature_file = docuseal_signature_file
+    elif has_canvas_signature:
+        signature_type = "canvas"
+        signature_file = canvas_signature_file
+    
+    return {
+        "contract_id": contrato_id,
+        "has_signature": has_signature,
+        "signature_type": signature_type,
+        "signature_file": signature_file,
+        "has_canvas_signature": has_canvas_signature,
+        "has_docuseal_signature": has_docuseal_signature
+    }
+
+@app.get("/contratos/{contrato_id}/docuseal")
+async def create_docuseal_template_disabled(contrato_id: int, db: Session = Depends(get_db)):
+    """DocuSeal template creation - DISABLED, using pypdf instead"""
+    raise HTTPException(
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        detail="DocuSeal integration disabled - using pypdf signature overlay instead"
+    )
+    
+    try:
+        # Generate base contract PDF (unsigned version)
+        contract_data = {
+            'id_contrato': contrato.id,
+            'fecha_inicio': contrato.fecha_inicio.strftime('%d/%m/%Y'),
+            'fecha_fin': contrato.fecha_fin.strftime('%d/%m/%Y'),
+            'cliente_nombre': f"{contrato.cliente.nombre} {contrato.cliente.apellidos}",
+            'cliente_dni': contrato.cliente.dni,
+            'cliente_email': contrato.cliente.email,
+            'cliente_telefono': contrato.cliente.telefono,
+            'empresa_nombre': contrato.empresa.nombre,
+            'empresa_cif': contrato.empresa.cif,
+            'empresa_telefono': contrato.empresa.telefono,
+            'empresa_email': contrato.empresa.email,
+            'vehiculo_marca': contrato.vehiculo.marca if contrato.vehiculo else 'N/A',
+            'vehiculo_modelo': contrato.vehiculo.modelo if contrato.vehiculo else 'N/A',
+            'vehiculo_matricula': contrato.vehiculo.matricula if contrato.vehiculo else 'N/A',
+            'vehiculo_año': str(contrato.vehiculo.año) if contrato.vehiculo else 'N/A',
+            'vehiculo_kms': contrato.vehiculo.kms if contrato.vehiculo else 'N/A',
+            'vehiculo_estado': contrato.vehiculo.estado if contrato.vehiculo else 'N/A'
+        }
+        
+        # Generate unsigned PDF for DocuSeal template
+        pdf_generator = ContractPDFGenerator()
+        pdf_buffer = pdf_generator.generate_contract_pdf(
+            contract_data, 
+            include_client_signature=False,  # DocuSeal will handle signatures
+            client_signature_data=None,
+            digitally_sign=False  # DocuSeal will handle digital signing
+        )
+        
+        # Save PDF temporarily for DocuSeal upload
+        import tempfile
+        import base64
+        
+        with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as temp_file:
+            temp_file.write(pdf_buffer.getvalue())
+            temp_file_path = temp_file.name
+        
+        # For now, return the template configuration
+        # In a real implementation, you would upload this to DocuSeal API
+        return {
+            "success": True,
+            "contract_id": contrato_id,
+            "template_url": f"https://docuseal.com/template/{contrato_id}",  # Mock URL
+            "client_info": {
+                "name": contract_data['cliente_nombre'],
+                "email": contract_data['cliente_email']
+            },
+            "temp_pdf_path": temp_file_path
+        }
+        
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error creating DocuSeal template: {str(e)}"
+        )
+
+@app.post("/contratos/{contrato_id}/docuseal-complete")
+async def handle_docuseal_complete_disabled(contrato_id: int, completion_data: Dict, db: Session = Depends(get_db)):
+    """DocuSeal completion handler - DISABLED, using pypdf instead"""
+    raise HTTPException(
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        detail="DocuSeal integration disabled - using pypdf signature overlay instead"
+    )
+    
+    try:
+        print(f"DEBUG DOCUSEAL: Processing signature completion for contract {contrato_id}")
+        print(f"DEBUG DOCUSEAL: Completion data: {completion_data}")
+        
+        # Save DocuSeal signature information
+        signature_info = {
+            "contract_id": contrato_id,
+            "docuseal_data": completion_data,
+            "completed_at": datetime.now().isoformat(),
+            "signed": True
+        }
+        
+        # Create a flag file to indicate the contract has been signed via DocuSeal
+        signatures_dir = "/var/signatures"
+        os.makedirs(signatures_dir, exist_ok=True)
+        
+        docuseal_flag_file = os.path.join(signatures_dir, f"contract_{contrato_id}_docuseal.json")
+        with open(docuseal_flag_file, 'w') as f:
+            json.dump(signature_info, f)
+        
+        print(f"DEBUG DOCUSEAL: Signature info saved to {docuseal_flag_file}")
+        
+        return {
+            "success": True,
+            "message": "Firma DocuSeal procesada exitosamente",
+            "contract_id": contrato_id,
+            "completed_at": signature_info["completed_at"]
+        }
+        
+    except Exception as e:
+        print(f"ERROR DOCUSEAL: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error procesando firma DocuSeal: {str(e)}"
+        )
+
 @app.post("/contratos/{contrato_id}/signature")
 def save_contract_signature(contrato_id: int, signature_data: Dict, db: Session = Depends(get_db)):
     """Save client's digital signature for contract"""
@@ -447,8 +627,8 @@ def save_contract_signature(contrato_id: int, signature_data: Dict, db: Session 
         import os
         import base64
         
-        # Create signatures directory if it doesn't exist (using absolute path)
-        signatures_dir = "/var/signatures"
+        # Create signatures directory in tmp (writable in Docker)
+        signatures_dir = "/tmp/signatures"
         print(f"DEBUG: Creating directory: {signatures_dir}")
         os.makedirs(signatures_dir, exist_ok=True)
         

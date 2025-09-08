@@ -1,6 +1,6 @@
 """
 PDF Contract Generator for Cortesia Vehicle Management System
-Generates professional vehicle rental contracts with digital signatures
+Generates professional vehicle rental contracts with visual signatures using pypdf overlay
 """
 
 import os
@@ -8,15 +8,16 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import cm, mm
 from reportlab.lib.colors import black, blue, red
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image, PageBreak
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
 from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 from reportlab.pdfgen import canvas
 from reportlab.lib import colors
+from pypdf import PdfReader, PdfWriter
 from io import BytesIO
 import base64
 from datetime import datetime, date
 from PIL import Image as PILImage
-import os
+import tempfile
 
 class ContractPDFGenerator:
     def __init__(self):
@@ -63,40 +64,115 @@ class ContractPDFGenerator:
             spaceAfter=20
         )
 
-    def create_company_seal(self):
-        """Create a simple company seal/stamp image"""
-        from PIL import Image, ImageDraw, ImageFont
+    def add_signature_overlay_to_pdf(self, pdf_buffer, signature_image_path, x=100, y=120, width=200, height=60, page_num=0):
+        """
+        Add a visual signature to PDF using pypdf overlay method
         
-        # Create a circular seal image
-        size = (120, 120)
-        img = PILImage.new('RGBA', size, (0, 0, 0, 0))
-        draw = ImageDraw.Draw(img)
+        Args:
+            pdf_buffer: BytesIO buffer containing the original PDF
+            signature_image_path: Path to the signature PNG file
+            x, y: Position coordinates (points, bottom-left origin)
+            width, height: Signature dimensions in points
+            page_num: Page number to add signature (0-indexed)
         
-        # Draw outer circle
-        draw.ellipse([5, 5, 115, 115], outline='navy', width=3)
-        draw.ellipse([10, 10, 110, 110], outline='navy', width=1)
-        
-        # Add company text (we'll use default font)
+        Returns:
+            BytesIO buffer with signature overlay applied
+        """
         try:
-            # Try to get a font, fallback to default if not available
-            font = ImageFont.load_default()
-        except:
-            font = None
+            print(f"DEBUG: Starting signature overlay process")
+            print(f"DEBUG: Signature image path: {signature_image_path}")
+            print(f"DEBUG: Signature exists: {os.path.exists(signature_image_path)}")
             
-        # Company name
-        draw.text((60, 35), "CORTESIA", fill='navy', anchor='mm', font=font)
-        draw.text((60, 50), "RENTAL", fill='navy', anchor='mm', font=font)
-        draw.text((60, 85), "OFICIAL", fill='red', anchor='mm', font=font)
-        
-        # Save to BytesIO
-        img_buffer = BytesIO()
-        img.save(img_buffer, format='PNG')
-        img_buffer.seek(0)
-        
-        return img_buffer
+            if not os.path.exists(signature_image_path):
+                print(f"ERROR: Signature file does not exist: {signature_image_path}")
+                return pdf_buffer
+            
+            # Check file size
+            file_size = os.path.getsize(signature_image_path)
+            print(f"DEBUG: Signature file size: {file_size} bytes")
+            
+            # Create temporary files
+            with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as temp_base:
+                temp_base.write(pdf_buffer.getvalue())
+                temp_base_path = temp_base.name
+            
+            with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as temp_overlay:
+                temp_overlay_path = temp_overlay.name
+            
+            print(f"DEBUG: Creating overlay PDF at coordinates x={x}, y={y}, w={width}, h={height}")
+            
+            # Create signature overlay PDF with better positioning
+            c = canvas.Canvas(temp_overlay_path, pagesize=A4)
+            
+            # Add a test rectangle to see positioning
+            c.setStrokeColor(colors.red)
+            c.setLineWidth(2)
+            c.rect(x-5, y-5, width+10, height+10)
+            
+            # Add the signature image
+            c.drawImage(signature_image_path, x, y, width=width, height=height, mask='auto', preserveAspectRatio=True)
+            
+            # Add text label for debugging
+            c.setFont("Helvetica", 8)
+            c.setFillColor(colors.blue)
+            c.drawString(x, y-15, "SIGNATURE OVERLAY")
+            
+            c.showPage()
+            c.save()
+            
+            print(f"DEBUG: Overlay PDF created successfully")
+            
+            # Merge overlay with original PDF
+            reader_base = PdfReader(temp_base_path)
+            reader_overlay = PdfReader(temp_overlay_path)
+            writer = PdfWriter()
+            
+            print(f"DEBUG: Base PDF pages: {len(reader_base.pages)}")
+            print(f"DEBUG: Overlay PDF pages: {len(reader_overlay.pages)}")
+            
+            for i, page in enumerate(reader_base.pages):
+                page_out = page
+                if i == page_num and len(reader_overlay.pages) > 0:
+                    # Apply signature overlay to specified page
+                    print(f"DEBUG: Applying overlay to page {i}")
+                    page_out.merge_page(reader_overlay.pages[0])
+                writer.add_page(page_out)
+            
+            # Write result to buffer
+            result_buffer = BytesIO()
+            writer.write(result_buffer)
+            result_buffer.seek(0)
+            
+            print(f"DEBUG: Final PDF buffer size: {len(result_buffer.getvalue())} bytes")
+            
+            # Clean up temp files
+            try:
+                os.unlink(temp_base_path)
+                os.unlink(temp_overlay_path)
+            except:
+                pass
+            
+            return result_buffer
+            
+        except Exception as e:
+            print(f"Error applying signature overlay: {e}")
+            import traceback
+            traceback.print_exc()
+            return pdf_buffer
 
-    def generate_contract_pdf(self, contract_data, include_signature=False, signature_path=None):
-        """Generate a complete rental contract PDF with optional digital signature"""
+    def generate_contract_pdf(self, contract_data, include_client_signature=False, client_signature_data=None, digitally_sign=False):
+        """
+        Generate a complete rental contract PDF with optional signature overlay
+        
+        Args:
+            contract_data: Dictionary containing contract information
+            include_client_signature: Boolean - whether to apply signature overlay
+            client_signature_data: Dictionary with signature info (if available)  
+            digitally_sign: Boolean - whether to apply digital signature (legacy)
+        
+        Returns:
+            BytesIO object containing the PDF (with signature overlay if requested)
+        """
         buffer = BytesIO()
         doc = SimpleDocTemplate(
             buffer,
@@ -178,90 +254,80 @@ class ContractPDFGenerator:
         story.append(Paragraph(terms, self.normal_style))
         story.append(Spacer(1, 30))
         
-        # Signature section
+        # Signature section - simplified without embedded images
         story.append(Paragraph("FIRMAS", self.header_style))
         
-        # Prepare signature content
-        company_signature_content = ""
-        client_signature_content = ""
+        # Determine signature status for display
+        signature_status = "PENDIENTE"
+        if include_client_signature and client_signature_data:
+            signature_type = client_signature_data.get('signature_type', 'canvas')
+            if signature_type == 'docuseal':
+                signature_status = "FIRMADO DIGITALMENTE (DOCUSEAL)"
+            elif signature_type == 'canvas':
+                signature_status = "FIRMADO DIGITALMENTE"
         
-        # Add company seal
-        try:
-            seal_buffer = self.create_company_seal()
-            # In a real implementation, you'd embed the seal image here
-            company_signature_content = "SELLO OFICIAL"
-        except Exception as e:
-            print(f"Could not create company seal: {e}")
-            company_signature_content = ""
-        
-        # Add client signature if provided
-        if include_signature and signature_path and os.path.exists(signature_path):
-            try:
-                from reportlab.platypus import Image
-                from reportlab.lib.utils import ImageReader
-                
-                story.append(Spacer(1, 10))
-                story.append(Paragraph("Firma Digital del Cliente:", self.signature_style))
-                
-                # Load and resize the signature image
-                signature_width = 6*cm
-                signature_height = 3*cm
-                
-                # Add signature image directly to the story
-                client_signature = Image(signature_path, width=signature_width, height=signature_height)
-                story.append(client_signature)
-                story.append(Spacer(1, 20))
-                
-                client_signature_content = "FIRMA DIGITAL CAPTURADA"
-                
-            except Exception as e:
-                print(f"Error adding signature to PDF: {e}")
-                client_signature_content = f"Error cargando firma: {str(e)}"
-        else:
-            client_signature_content = ""
-        
-        # Create signature table
+        # Create simplified signature table
         signature_data = [
             ['EMPRESA CEDENTE', 'CLIENTE'],
-            [company_signature_content, client_signature_content],
-            ['', ''],
+            ['CORTESIA VEHICLE MANAGEMENT', f'Estado: {signature_status}'],
             ['', ''],
             [f'Fecha: {datetime.now().strftime("%d/%m/%Y")}', f'Fecha: {datetime.now().strftime("%d/%m/%Y")}'],
-            ['Firma y Sello', 'Firma Digital' if include_signature else 'Firma']
+            ['Firma y Sello', 'Firma Digital']
         ]
         
         signature_table = Table(signature_data, colWidths=[8*cm, 8*cm])
         signature_table.setStyle(TableStyle([
             ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-            ('VALIGN', (0, 1), (-1, 3), 'MIDDLE'),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
             ('FONTSIZE', (0, 0), (-1, -1), 10),
             ('GRID', (0, 0), (-1, -1), 1, colors.black),
             ('ROWBACKGROUNDS', (0, 0), (-1, 0), [colors.lightgrey]),
-            ('BACKGROUND', (0, 1), (0, 3), colors.lightblue),  # Company signature area
-            ('BACKGROUND', (1, 1), (1, 3), colors.lightyellow),  # Client signature area
+            ('BACKGROUND', (0, 1), (0, 2), colors.lightblue),
+            ('BACKGROUND', (1, 1), (1, 2), colors.lightyellow if signature_status == "PENDIENTE" else colors.lightgreen),
         ]))
         
         story.append(signature_table)
         story.append(Spacer(1, 20))
         
-        # Add company seal placeholder
-        try:
-            seal_buffer = self.create_company_seal()
-            story.append(Paragraph("SELLO OFICIAL DE LA EMPRESA:", self.signature_style))
-            # Note: In a real implementation, you'd add the actual seal image here
-            story.append(Spacer(1, 10))
-        except Exception as e:
-            print(f"Could not create company seal: {e}")
-        
         # Build PDF
         doc.build(story)
         buffer.seek(0)
         
+        # Apply signature overlay if canvas signature is available
+        if include_client_signature and client_signature_data:
+            signature_type = client_signature_data.get('signature_type', 'canvas')
+            if signature_type == 'canvas' and client_signature_data.get('signature_image_path'):
+                signature_path = client_signature_data['signature_image_path']
+                if os.path.exists(signature_path):
+                    print(f"DEBUG: Applying signature overlay from {signature_path}")
+                    # Apply signature overlay to page 1 (first page, 0-indexed)
+                    buffer = self.add_signature_overlay_to_pdf(
+                        buffer, 
+                        signature_path, 
+                        x=400,  # Right side position
+                        y=20,   # Bottom area
+                        width=150, 
+                        height=50, 
+                        page_num=0  # Page 1 (0-indexed)
+                    )
+                    # Apply signature overlay to page 2 (second page, 0-indexed)
+                    buffer = self.add_signature_overlay_to_pdf(
+                        buffer, 
+                        signature_path, 
+                        x=350,  # Center-right position
+                        y=560,  # Top area
+                        width=150, 
+                        height=50, 
+                        page_num=1  # Page 2 (0-indexed)
+                    )
+                else:
+                    print(f"DEBUG: Signature file not found: {signature_path}")
+        
         return buffer
 
     def generate_signature_pad_html(self, contract_id):
-        """Generate HTML for digital signature pad"""
+        """Generate HTML for canvas signature pad (legacy)"""
         signature_html = f"""
         <!DOCTYPE html>
         <html>
@@ -269,143 +335,58 @@ class ContractPDFGenerator:
             <title>Firma Digital - Contrato #{contract_id}</title>
             <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.0.0/dist/signature_pad.umd.min.js"></script>
             <style>
-                body {{
-                    font-family: Arial, sans-serif;
-                    max-width: 800px;
-                    margin: 0 auto;
-                    padding: 20px;
-                }}
-                .signature-container {{
-                    border: 2px solid #ccc;
-                    border-radius: 10px;
-                    padding: 20px;
-                    text-align: center;
-                    margin: 20px 0;
-                }}
-                #signature-pad {{
-                    border: 1px solid #ccc;
-                    border-radius: 5px;
-                    cursor: crosshair;
-                }}
-                .buttons {{
-                    margin: 15px 0;
-                }}
-                .btn {{
-                    padding: 10px 20px;
-                    margin: 0 10px;
-                    border: none;
-                    border-radius: 5px;
-                    cursor: pointer;
-                    font-size: 14px;
-                }}
+                body {{ font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }}
+                .signature-container {{ border: 2px solid #ccc; border-radius: 10px; padding: 20px; text-align: center; margin: 20px 0; }}
+                #signature-pad {{ border: 1px solid #ccc; border-radius: 5px; cursor: crosshair; }}
+                .btn {{ padding: 10px 20px; margin: 0 10px; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; }}
                 .btn-primary {{ background: #007bff; color: white; }}
                 .btn-secondary {{ background: #6c757d; color: white; }}
                 .btn-success {{ background: #28a745; color: white; }}
-                .contract-info {{
-                    background: #f8f9fa;
-                    padding: 15px;
-                    border-radius: 5px;
-                    margin-bottom: 20px;
-                }}
             </style>
         </head>
         <body>
             <h1>Firma Digital del Contrato #{contract_id}</h1>
-            
-            <div class="contract-info">
-                <h3>Información del Contrato</h3>
-                <p><strong>Número:</strong> {contract_id}</p>
-                <p><strong>Fecha:</strong> {datetime.now().strftime('%d/%m/%Y %H:%M')}</p>
-                <p>Por favor, firme en el recuadro inferior para completar el contrato.</p>
-            </div>
-            
             <div class="signature-container">
-                <h3>Área de Firma</h3>
+                <p>Por favor, firme en el espacio de abajo:</p>
                 <canvas id="signature-pad" width="600" height="200"></canvas>
-                
                 <div class="buttons">
-                    <button class="btn btn-secondary" onclick="clearSignature()">Limpiar</button>
-                    <button class="btn btn-primary" onclick="saveSignature()">Guardar Firma</button>
-                </div>
-                
-                <div id="signature-result" style="display: none;">
-                    <h4>Firma Capturada:</h4>
-                    <img id="signature-image" style="border: 1px solid #ccc; max-width: 300px;"/>
-                    <br><br>
-                    <button class="btn btn-success" onclick="confirmContract()">Confirmar Contrato</button>
+                    <button type="button" class="btn btn-secondary" onclick="clearSignature()">Limpiar</button>
+                    <button type="button" class="btn btn-success" onclick="saveSignature()">Guardar Firma</button>
                 </div>
             </div>
-            
             <script>
                 const canvas = document.getElementById('signature-pad');
-                const signaturePad = new SignaturePad(canvas, {{
-                    backgroundColor: 'rgba(255, 255, 255, 0)',
-                    penColor: 'rgb(0, 0, 0)'
-                }});
+                const signaturePad = new SignaturePad(canvas);
                 
-                function clearSignature() {{
-                    signaturePad.clear();
-                    document.getElementById('signature-result').style.display = 'none';
-                }}
+                function clearSignature() {{ signaturePad.clear(); }}
                 
                 function saveSignature() {{
                     if (signaturePad.isEmpty()) {{
-                        alert('Por favor, firme antes de guardar.');
+                        alert('Por favor, proporcione una firma antes de guardar.');
                         return;
                     }}
                     
                     const dataURL = signaturePad.toDataURL();
-                    document.getElementById('signature-image').src = dataURL;
-                    document.getElementById('signature-result').style.display = 'block';
-                }}
-                
-                function confirmContract() {{
-                    if (signaturePad.isEmpty()) {{
-                        alert('Por favor, firme antes de confirmar.');
-                        return;
-                    }}
-                    
-                    const signatureData = signaturePad.toDataURL();
-                    
-                    // Send signature to backend
-                    fetch('/api/contratos/{contract_id}/signature', {{
+                    fetch(`/api/contratos/{contract_id}/signature`, {{
                         method: 'POST',
-                        headers: {{
-                            'Content-Type': 'application/json',
-                        }},
-                        body: JSON.stringify({{
-                            signature: signatureData,
-                            timestamp: new Date().toISOString()
-                        }})
+                        headers: {{ 'Content-Type': 'application/json' }},
+                        body: JSON.stringify({{ signature: dataURL }})
                     }})
                     .then(response => response.json())
                     .then(data => {{
                         if (data.success) {{
-                            alert('¡Contrato firmado exitosamente! Esta ventana se cerrará automáticamente.');
-                            
-                            // Close window after a brief delay to allow user to see the message
-                            setTimeout(() => {{
-                                // Try to close the window
-                                if (window.opener) {{
-                                    window.close();
-                                }} else {{
-                                    // If window.opener is not available, try alternative methods
-                                    window.close();
-                                    // If all else fails, redirect to a closing page
-                                    window.location.replace('about:blank');
-                                }}
-                            }}, 2000); // 2 second delay
+                            alert('Firma guardada correctamente.');
+                            setTimeout(() => {{ window.close(); }}, 2000);
                         }} else {{
                             alert('Error al guardar la firma: ' + data.message);
                         }}
                     }})
                     .catch(error => {{
-                        console.error('Error:', error);
-                        alert('Error de conexión al guardar la firma.');
+                        console.error('Error saving signature:', error);
+                        alert('Error al guardar la firma.');
                     }});
                 }}
                 
-                // Auto-resize canvas
                 function resizeCanvas() {{
                     const ratio = Math.max(window.devicePixelRatio || 1, 1);
                     canvas.width = canvas.offsetWidth * ratio;
@@ -413,6 +394,10 @@ class ContractPDFGenerator:
                     canvas.getContext("2d").scale(ratio, ratio);
                     signaturePad.clear();
                 }}
+                
+                window.addEventListener("resize", resizeCanvas);
+                resizeCanvas();
+            </script>
                 
                 window.addEventListener("resize", resizeCanvas);
                 resizeCanvas();

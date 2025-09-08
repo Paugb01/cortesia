@@ -1525,8 +1525,26 @@ document.addEventListener('DOMContentLoaded', function() {
 // PDF CONTRACT GENERATION FUNCTIONS
 // ========================================
 
-function showContractCreatedModal(contrato) {
+// Check if contract has client signature
+async function checkContractSignature(contractId) {
+    try {
+        const response = await fetch(`/api/contratos/${contractId}/signature-status`);
+        if (response.ok) {
+            const result = await response.json();
+            return result.has_signature || false;
+        }
+        return false;
+    } catch (error) {
+        console.error('Error checking signature status:', error);
+        return false;
+    }
+}
+
+async function showContractCreatedModal(contrato) {
     console.log('📋 [PDF MODAL] Showing contract creation success modal');
+    
+    // Check if signature exists
+    const hasSignature = await checkContractSignature(contrato.id_contrato);
     
     const modal = document.createElement('div');
     modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
@@ -1550,16 +1568,18 @@ function showContractCreatedModal(contrato) {
                         Descargar PDF del Contrato
                     </button>
                     
+                    ${hasSignature ? `
                     <button onclick="downloadSignedContractPDF(${contrato.id_contrato})" 
                             class="w-full bg-purple-500 text-white px-4 py-2 rounded hover:bg-purple-600 flex items-center justify-center">
                         <i class="fas fa-file-signature mr-2"></i>
-                        Descargar PDF Firmado
+                        Descargar PDF Firmado Digitalmente
                     </button>
+                    ` : ''}
                     
                     <button onclick="openSignaturePad(${contrato.id_contrato})" 
                             class="w-full bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600 flex items-center justify-center">
                         <i class="fas fa-signature mr-2"></i>
-                        Firmar Digitalmente
+                        ${hasSignature ? 'Firmar Nuevamente' : 'Firmar Digitalmente'}
                     </button>
                     
                     <button onclick="closePDFContractModal(); showWelcome();" 
@@ -1653,24 +1673,37 @@ async function downloadSignedContractPDF(contratoId) {
 }
 
 function openSignaturePad(contratoId) {
-    console.log('✍️ [SIGNATURE] Opening signature pad for contract:', contratoId);
+    console.log('✍️ [CANVAS SIGNATURE] Opening canvas signature pad for contract:', contratoId);
+    console.log('✍️ [CANVAS SIGNATURE] Function called at:', new Date().toISOString());
     
-    // Open signature pad in new window/tab
-    const signatureUrl = `${API_BASE}/contratos/${contratoId}/signature`;
-    const signatureWindow = window.open(
-        signatureUrl, 
-        '_blank', 
-        'width=900,height=700,scrollbars=yes,resizable=yes'
-    );
-    
-    if (signatureWindow) {
-        console.log('✅ [SIGNATURE] Signature pad opened successfully');
-        closePDFContractModal();
-        showNotification('Información', 'Ventana de firma digital abierta', 'info');
-        showWelcome();
-    } else {
-        console.error('❌ [SIGNATURE ERROR] Could not open signature window');
-        showNotification('Error', 'No se pudo abrir la ventana de firma digital', 'error');
+    try {
+        // Open signature pad in new window using canvas approach
+        const signatureUrl = `/api/contratos/${contratoId}/signature`;
+        console.log('✍️ [CANVAS SIGNATURE] Opening URL:', signatureUrl);
+        
+        const signatureWindow = window.open(signatureUrl, 'signature', 'width=800,height=600');
+        
+        if (!signatureWindow) {
+            throw new Error('No se pudo abrir la ventana de firma');
+        }
+        
+        console.log('✅ [CANVAS SIGNATURE] Signature window opened successfully');
+        
+        // Check periodically if the signature window was closed to refresh the main view
+        const checkClosed = setInterval(() => {
+            if (signatureWindow.closed) {
+                clearInterval(checkClosed);
+                console.log('✅ [CANVAS SIGNATURE] Signature window closed, refreshing contracts');
+                // Refresh contract data after signature window is closed
+                setTimeout(() => {
+                    fetchContratos();
+                }, 1000);
+            }
+        }, 1000);
+        
+    } catch (error) {
+        console.error('❌ [CANVAS SIGNATURE] Error opening signature pad:', error);
+        showNotification('Error', 'Error al abrir la ventana de firma: ' + error.message, 'error');
     }
 }
 
