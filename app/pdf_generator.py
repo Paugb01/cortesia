@@ -3,6 +3,7 @@ PDF Contract Generator for Cortesia Vehicle Management System
 Generates professional vehicle rental contracts with digital signatures
 """
 
+import os
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import cm, mm
@@ -94,8 +95,8 @@ class ContractPDFGenerator:
         
         return img_buffer
 
-    def generate_contract_pdf(self, contract_data):
-        """Generate a complete rental contract PDF"""
+    def generate_contract_pdf(self, contract_data, include_signature=False, signature_path=None):
+        """Generate a complete rental contract PDF with optional digital signature"""
         buffer = BytesIO()
         doc = SimpleDocTemplate(
             buffer,
@@ -180,14 +181,53 @@ class ContractPDFGenerator:
         # Signature section
         story.append(Paragraph("FIRMAS", self.header_style))
         
+        # Prepare signature content
+        company_signature_content = ""
+        client_signature_content = ""
+        
+        # Add company seal
+        try:
+            seal_buffer = self.create_company_seal()
+            # In a real implementation, you'd embed the seal image here
+            company_signature_content = "SELLO OFICIAL"
+        except Exception as e:
+            print(f"Could not create company seal: {e}")
+            company_signature_content = ""
+        
+        # Add client signature if provided
+        if include_signature and signature_path and os.path.exists(signature_path):
+            try:
+                from reportlab.platypus import Image
+                from reportlab.lib.utils import ImageReader
+                
+                story.append(Spacer(1, 10))
+                story.append(Paragraph("Firma Digital del Cliente:", self.signature_style))
+                
+                # Load and resize the signature image
+                signature_width = 6*cm
+                signature_height = 3*cm
+                
+                # Add signature image directly to the story
+                client_signature = Image(signature_path, width=signature_width, height=signature_height)
+                story.append(client_signature)
+                story.append(Spacer(1, 20))
+                
+                client_signature_content = "FIRMA DIGITAL CAPTURADA"
+                
+            except Exception as e:
+                print(f"Error adding signature to PDF: {e}")
+                client_signature_content = f"Error cargando firma: {str(e)}"
+        else:
+            client_signature_content = ""
+        
         # Create signature table
         signature_data = [
             ['EMPRESA CEDENTE', 'CLIENTE'],
-            ['', ''],
+            [company_signature_content, client_signature_content],
             ['', ''],
             ['', ''],
             [f'Fecha: {datetime.now().strftime("%d/%m/%Y")}', f'Fecha: {datetime.now().strftime("%d/%m/%Y")}'],
-            ['Firma y Sello', 'Firma']
+            ['Firma y Sello', 'Firma Digital' if include_signature else 'Firma']
         ]
         
         signature_table = Table(signature_data, colWidths=[8*cm, 8*cm])

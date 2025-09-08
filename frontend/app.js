@@ -1550,6 +1550,12 @@ function showContractCreatedModal(contrato) {
                         Descargar PDF del Contrato
                     </button>
                     
+                    <button onclick="downloadSignedContractPDF(${contrato.id_contrato})" 
+                            class="w-full bg-purple-500 text-white px-4 py-2 rounded hover:bg-purple-600 flex items-center justify-center">
+                        <i class="fas fa-file-signature mr-2"></i>
+                        Descargar PDF Firmado
+                    </button>
+                    
                     <button onclick="openSignaturePad(${contrato.id_contrato})" 
                             class="w-full bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600 flex items-center justify-center">
                         <i class="fas fa-signature mr-2"></i>
@@ -1609,6 +1615,40 @@ async function downloadContractPDF(contratoId) {
     } catch (error) {
         console.error('❌ [PDF ERROR] Error downloading PDF:', error);
         showNotification('Error', 'Error al descargar el PDF del contrato', 'error');
+    }
+}
+
+async function downloadSignedContractPDF(contratoId) {
+    console.log('📄 [SIGNED PDF DOWNLOAD] Starting signed PDF download for contract:', contratoId);
+    
+    try {
+        const response = await fetch(`${API_BASE}/contratos/${contratoId}/pdf?signed=true`);
+        
+        if (!response.ok) {
+            if (response.status === 404) {
+                showNotification('Información', 'Este contrato aún no ha sido firmado digitalmente', 'warning');
+                return;
+            }
+            throw new Error('Error al generar PDF firmado');
+        }
+        
+        // Create blob and download
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `contrato_${contratoId}_firmado.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        
+        console.log('✅ [SIGNED PDF DOWNLOAD] Signed PDF downloaded successfully');
+        showNotification('Éxito', 'PDF firmado descargado correctamente', 'success');
+        
+    } catch (error) {
+        console.error('❌ [SIGNED PDF ERROR] Error downloading signed PDF:', error);
+        showNotification('Error', 'Error al descargar el PDF firmado del contrato', 'error');
     }
 }
 

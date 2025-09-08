@@ -32,6 +32,9 @@ RUN pip install --no-cache-dir --upgrade pip \
 # Copy application code
 COPY app/ /app/
 
+# Create signatures directory with proper permissions
+RUN mkdir -p /app/signatures && chown -R appuser:appuser /app/signatures
+
 # Change ownership to appuser
 RUN chown -R appuser:appuser /app
 

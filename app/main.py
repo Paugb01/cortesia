@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Dict
 import base64
 import json
+import os
 
 # Handle both relative and absolute imports
 try:
@@ -311,8 +312,8 @@ def extender_contrato(id_contrato: int, nueva_fecha: dict, db: Session = Depends
 pdf_generator = ContractPDFGenerator()
 
 @app.get("/contratos/{contrato_id}/pdf")
-def generate_contract_pdf(contrato_id: int, db: Session = Depends(get_db)):
-    """Generate PDF contract for a specific contract"""
+def generate_contract_pdf(contrato_id: int, signed: bool = False, db: Session = Depends(get_db)):
+    """Generate PDF contract for a specific contract, optionally with digital signature"""
     
     # Get contract with all related data
     contrato = db.query(models.Contrato)\
@@ -370,14 +371,28 @@ def generate_contract_pdf(contrato_id: int, db: Session = Depends(get_db)):
         'vehiculo_estado': vehiculo.estado if vehiculo else 'N/A'
     }
     
+    # Check for signature if signed version is requested
+    signature_path = None
+    if signed:
+        signature_file = f"/var/signatures/contract_{contrato_id}_signature.png"
+        if os.path.exists(signature_file):
+            signature_path = signature_file
+    
     # Generate PDF
     try:
-        pdf_buffer = pdf_generator.generate_contract_pdf(contract_data)
+        pdf_buffer = pdf_generator.generate_contract_pdf(
+            contract_data, 
+            include_signature=signed and signature_path is not None,
+            signature_path=signature_path
+        )
+        
+        # Determine filename
+        filename = f"contrato_{contrato_id}{'_firmado' if signed and signature_path else ''}.pdf"
         
         return StreamingResponse(
             pdf_buffer,
             media_type="application/pdf",
-            headers={"Content-Disposition": f"attachment; filename=contrato_{contrato_id}.pdf"}
+            headers={"Content-Disposition": f"attachment; filename={filename}"}
         )
     except Exception as e:
         raise HTTPException(
@@ -425,20 +440,56 @@ def save_contract_signature(contrato_id: int, signature_data: Dict, db: Session 
         signature_base64 = signature_data.get('signature', '')
         timestamp = signature_data.get('timestamp', datetime.now().isoformat())
         
-        # In a real implementation, you would:
-        # 1. Validate the signature data
-        # 2. Save signature to database or file system
-        # 3. Generate final signed PDF
-        # 4. Send confirmation email
+        print(f"DEBUG: Saving signature for contract {contrato_id}")
+        print(f"DEBUG: Signature data length: {len(signature_base64)}")
         
-        # For now, we'll just store it as a simple record
-        # You could add a signatures table to the database
+        # Save signature to file system (in production, consider database or cloud storage)
+        import os
+        import base64
+        
+        # Create signatures directory if it doesn't exist (using absolute path)
+        signatures_dir = "/var/signatures"
+        print(f"DEBUG: Creating directory: {signatures_dir}")
+        os.makedirs(signatures_dir, exist_ok=True)
+        
+        # Save signature as PNG file
+        signature_filename = f"contract_{contrato_id}_signature.png"
+        signature_path = os.path.join(signatures_dir, signature_filename)
+        print(f"DEBUG: Saving signature to: {signature_path}")
+        
+        # Decode base64 signature and save as image
+        if signature_base64.startswith('data:image/png;base64,'):
+            signature_base64 = signature_base64.replace('data:image/png;base64,', '')
+        
+        with open(signature_path, 'wb') as f:
+            f.write(base64.b64decode(signature_base64))
+        
+        print(f"DEBUG: Signature saved successfully to {signature_path}")
+        
+        # Verify file was created
+        if os.path.exists(signature_path):
+            file_size = os.path.getsize(signature_path)
+            print(f"DEBUG: Signature file created, size: {file_size} bytes")
+        else:
+            print(f"DEBUG: ERROR - Signature file was not created!")
+        
+        # Store signature info (could be enhanced with a signatures table)
+        signature_info = {
+            "contract_id": contrato_id,
+            "signature_file": signature_path,
+            "timestamp": timestamp,
+            "signed": True
+        }
+        
+        # You could store this in database here
         
         return {
             "success": True,
             "message": "Firma guardada exitosamente",
             "contract_id": contrato_id,
-            "timestamp": timestamp
+            "timestamp": timestamp,
+            "signature_file": signature_filename,
+            "debug_path": signature_path
         }
         
     except Exception as e:
