@@ -32,7 +32,8 @@ services:
       - ALLOWED_ORIGINS=http://localhost,http://localhost:80,http://127.0.0.1
     volumes:
       - ./app:/app:ro
-      - signatures_data:/var/signatures
+      - signatures_data:/tmp/signatures
+      - contract_images:/var/contract_images
     ports:
       - "8000:8000"
     networks:
@@ -72,4 +73,6 @@ volumes:
   postgres_data:
     driver: local
   signatures_data:
+    driver: local
+  contract_images:
     driver: local
