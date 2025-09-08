@@ -382,8 +382,8 @@ def generate_contract_pdf(contrato_id: int, signed: bool = False, db: Session = 
     signature_type = None
     
     # Check for canvas signature
-    canvas_signature_file = f"/tmp/signatures/contract_{contrato_id}_signature.png"
-    docuseal_signature_file = f"/tmp/signatures/contract_{contrato_id}_docuseal.json"
+    canvas_signature_file = f"/var/signatures/contract_{contrato_id}_signature.png"
+    docuseal_signature_file = f"/var/signatures/contract_{contrato_id}_docuseal.json"
     
     if os.path.exists(docuseal_signature_file):
         has_signature = True
@@ -467,11 +467,11 @@ async def get_contract_signature_status(contrato_id: int, db: Session = Depends(
         )
     
     # Check for canvas signature file
-    canvas_signature_file = f"/tmp/signatures/contract_{contrato_id}_signature.png"
+    canvas_signature_file = f"/var/signatures/contract_{contrato_id}_signature.png"
     has_canvas_signature = os.path.exists(canvas_signature_file)
     
     # Check for DocuSeal signature file
-    docuseal_signature_file = f"/tmp/signatures/contract_{contrato_id}_docuseal.json"
+    docuseal_signature_file = f"/var/signatures/contract_{contrato_id}_docuseal.json"
     has_docuseal_signature = os.path.exists(docuseal_signature_file)
     
     has_signature = has_canvas_signature or has_docuseal_signature
@@ -627,12 +627,12 @@ def save_contract_signature(contrato_id: int, signature_data: Dict, db: Session 
         print(f"DEBUG: Saving signature for contract {contrato_id}")
         print(f"DEBUG: Signature data length: {len(signature_base64)}")
         
-        # Save signature to file system (in production, consider database or cloud storage)
+        # Save signature to file system (using var signatures directory)
         import os
         import base64
         
-        # Create signatures directory in tmp (writable in Docker)
-        signatures_dir = "/tmp/signatures"
+        # Create signatures directory in var (writable by appuser)
+        signatures_dir = "/var/signatures"
         print(f"DEBUG: Creating directory: {signatures_dir}")
         os.makedirs(signatures_dir, exist_ok=True)
         

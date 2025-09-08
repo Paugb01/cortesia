@@ -33,7 +33,7 @@ RUN pip install --no-cache-dir --upgrade pip \
 COPY app/ /app/
 
 # Create directories with proper permissions
-RUN mkdir -p /app/signatures && chown -R appuser:appuser /app/signatures
+RUN mkdir -p /var/signatures && chown -R appuser:appuser /var/signatures
 RUN mkdir -p /var/contract_images && chown -R appuser:appuser /var/contract_images
 
 # Change ownership to appuser

@@ -1572,9 +1572,15 @@ async function showContractCreatedModal(contrato) {
                         Descargar PDF del Contrato
                     </button>
                     
+                    <button onclick="manageContractImages(${contrato.id_contrato})" 
+                            class="w-full bg-purple-500 text-white px-4 py-2 rounded hover:bg-purple-600 flex items-center justify-center">
+                        <i class="fas fa-images mr-2"></i>
+                        Gestionar Imágenes del Contrato
+                    </button>
+                    
                     ${hasSignature ? `
                     <button onclick="downloadSignedContractPDF(${contrato.id_contrato})" 
-                            class="w-full bg-purple-500 text-white px-4 py-2 rounded hover:bg-purple-600 flex items-center justify-center">
+                            class="w-full bg-indigo-500 text-white px-4 py-2 rounded hover:bg-indigo-600 flex items-center justify-center">
                         <i class="fas fa-file-signature mr-2"></i>
                         Descargar PDF Firmado Digitalmente
                     </button>
