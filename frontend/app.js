@@ -454,6 +454,8 @@ function renderContractRow(contrato) {
     const isOverdue = contrato.dias_restantes < 0;
     const isExpiringSoon = contrato.dias_restantes >= 0 && contrato.dias_restantes <= 3;
     
+    console.log('🔍 [DEBUG] Rendering contract row for contract:', contrato.id_contrato);
+    
     let statusClass = 'bg-green-100 text-green-800';
     let statusIcon = 'fas fa-check-circle';
     let statusText = 'En plazo';
@@ -525,8 +527,8 @@ function renderContractRow(contrato) {
                         <i class="fas fa-eye"></i>
                     </button>
                     <button onclick="manageContractImages(${contrato.id_contrato})" 
-                            class="text-purple-600 hover:text-purple-900 p-1" title="Gestionar imágenes">
-                        <i class="fas fa-images"></i>
+                            class="text-purple-600 hover:text-purple-900 p-1 text-xs" title="Gestionar imágenes">
+                        <i class="fas fa-images"></i> IMG
                     </button>
                     <button onclick="downloadContractPDF(${contrato.id_contrato})" 
                             class="text-red-600 hover:text-red-900 p-1" title="Descargar PDF">
@@ -1575,7 +1577,7 @@ async function showContractCreatedModal(contrato) {
                     <button onclick="manageContractImages(${contrato.id_contrato})" 
                             class="w-full bg-purple-500 text-white px-4 py-2 rounded hover:bg-purple-600 flex items-center justify-center">
                         <i class="fas fa-images mr-2"></i>
-                        Gestionar Imágenes del Contrato
+                        📷 Gestionar Imágenes del Contrato
                     </button>
                     
                     ${hasSignature ? `
