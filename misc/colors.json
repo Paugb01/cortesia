@@ -1,0 +1,29 @@
+{
+  "palette": {
+    "primary": {
+      "name": "Black",
+      "hex": "#000000",
+      "usage": "Header, footer, main background"
+    },
+    "text": {
+      "name": "White",
+      "hex": "#FFFFFF",
+      "usage": "Main text, navigation text, hero headline"
+    },
+    "accent": {
+      "name": "Cyan Green",
+      "hex": "#00FFCC",
+      "usage": "CTA button border (Cita Taller)"
+    },
+    "chatHighlight": {
+      "name": "Aqua Green",
+      "hex": "#00D2B4",
+      "usage": "Chat floating button background"
+    },
+    "scrollDotActive": {
+      "name": "Light Cyan",
+      "hex": "#B3FFFF",
+      "usage": "Active scroll dot on slider"
+    }
+  }
+}

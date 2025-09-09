@@ -955,7 +955,7 @@ function renderVehicleCard(vehiculo) {
                 <div class="mt-4 pt-4 border-t border-gray-200">
                     <button onclick="marcarVehiculoVendido(${vehiculo.id_vehiculo}, '${vehiculo.matricula}')" 
                             class="w-full bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
-                        <i class="fas fa-tag mr-2"></i>Marcar como Vendido
+                        <i class="fas fa-tag mr-2"></i>Dar de baja / Marcar como vendido
                     </button>
                 </div>
             ` : ''}
