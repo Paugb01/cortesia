@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException, status, File, UploadFile, Form
+from fastapi import FastAPI, Depends, HTTPException, status, File, UploadFile, Form, Request, Cookie, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, HTMLResponse, FileResponse
 from sqlalchemy.orm import Session
@@ -19,18 +19,22 @@ try:
     from . import models, crud
     from .schemas import (
         EmpresaOut, VehiculoOut, ClienteIn, ClienteOut, VehiculoIn,
-        ContratoCreate, ContratoOut, DevolucionUpdate, ContratoImagenOut, ContratoImagenUpload
+        ContratoCreate, ContratoOut, DevolucionUpdate, ContratoImagenOut, ContratoImagenUpload,
+        LoginRequest, LoginResponse, UserCreate, UserOut, UserUpdate, SessionInfo
     )
     from .pdf_generator import ContractPDFGenerator
+    from .auth import AuthService
 except ImportError:
     # Fallback to absolute imports when running directly
     from db import Base, engine, get_db
     import models, crud
     from schemas import (
         EmpresaOut, VehiculoOut, ClienteIn, ClienteOut, VehiculoIn,
-        ContratoCreate, ContratoOut, DevolucionUpdate, ContratoImagenOut, ContratoImagenUpload
+        ContratoCreate, ContratoOut, DevolucionUpdate, ContratoImagenOut, ContratoImagenUpload,
+        LoginRequest, LoginResponse, UserCreate, UserOut, UserUpdate, SessionInfo
     )
     from pdf_generator import ContractPDFGenerator
+    from auth import AuthService
 
 import os
 
@@ -40,20 +44,176 @@ Base.metadata.create_all(bind=engine)
 app = FastAPI(title="Contratos Vehículo de Cortesía")
 
 # CORS
-origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080").split(",")]
+origins = ["http://localhost", "http://localhost:80", "http://127.0.0.1", "http://127.0.0.1:80"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins if origins != ["*"] else ["*"],
-    allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH"],
+    allow_origins=origins,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allow_headers=["*"],
     allow_credentials=True,
 )
+
+# ------ Authentication Dependencies ------
+
+async def get_current_user(
+    request: Request, 
+    db: Session = Depends(get_db),
+    auth_token: Optional[str] = Cookie(None, alias="auth_token")
+) -> models.Usuario:
+    """Get current authenticated user"""
+    if not auth_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="No authentication token provided"
+        )
+    
+    user = AuthService.get_current_user(db, auth_token)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired authentication token"
+        )
+    
+    return user
+
+async def get_admin_user(current_user: models.Usuario = Depends(get_current_user)) -> models.Usuario:
+    """Get current user and verify admin role"""
+    if current_user.rol != 'admin':
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin privileges required"
+        )
+    return current_user
+
+# ------ Authentication Endpoints ------
+
+@app.post("/auth/login", response_model=LoginResponse)
+def login(login_data: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+    """Authenticate user and create session"""
+    try:
+        # Get client IP and user agent
+        ip_address = request.client.host if request.client else None
+        user_agent = request.headers.get("user-agent")
+        
+        # Authenticate user
+        result = AuthService.authenticate_user(db, login_data, ip_address, user_agent)
+        if not result:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid credentials"
+            )
+        
+        user, token = result
+        
+        # Set authentication cookie (7 days expiry)
+        response.set_cookie(
+            key="auth_token",
+            value=token,
+            max_age=7 * 24 * 60 * 60,  # 7 days in seconds
+            httponly=True,
+            secure=False,  # Set to True in production with HTTPS
+            samesite="lax"
+        )
+        
+        # Return response
+        login_response = LoginResponse(
+            success=True,
+            message="Login successful",
+            token=token,
+            user={
+                "id_usuario": user.id_usuario,
+                "username": user.username,
+                "nombre": user.nombre,
+                "apellido": user.apellido,
+                "rol": user.rol
+            }
+        )
+        
+        return login_response
+        
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Login failed")
+
+@app.post("/auth/logout")
+def logout(request: Request, response: Response, db: Session = Depends(get_db), auth_token: Optional[str] = Cookie(None, alias="auth_token")):
+    """Logout user and invalidate session"""
+    if auth_token:
+        AuthService.logout_user(db, auth_token)
+    
+    # Clear authentication cookie
+    response.delete_cookie(key="auth_token", path="/")
+    
+    return {"success": True, "message": "Logged out successfully"}
+
+@app.get("/auth/me", response_model=UserOut)
+def get_current_user_info(current_user: models.Usuario = Depends(get_current_user)):
+    """Get current user information"""
+    return current_user
+
+@app.post("/auth/users", response_model=UserOut)
+def create_user(user_data: UserCreate, admin_user: models.Usuario = Depends(get_admin_user), db: Session = Depends(get_db)):
+    """Create new user (admin only)"""
+    try:
+        new_user = AuthService.create_user(db, user_data)
+        return new_user
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+@app.get("/auth/users", response_model=List[UserOut])
+def list_users(admin_user: models.Usuario = Depends(get_admin_user), db: Session = Depends(get_db)):
+    """List all users (admin only)"""
+    return AuthService.get_all_users(db)
+
+@app.patch("/auth/users/{user_id}/toggle")
+def toggle_user_status(user_id: int, admin_user: models.Usuario = Depends(get_admin_user), db: Session = Depends(get_db)):
+    """Toggle user active status (admin only)"""
+    user = AuthService.toggle_user_status(db, user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    return {"success": True, "user": user}
+
+@app.delete("/auth/users/{user_id}")
+def delete_user(user_id: int, admin_user: models.Usuario = Depends(get_admin_user), db: Session = Depends(get_db)):
+    """Delete user (admin only)"""
+    if AuthService.delete_user(db, user_id):
+        return {"success": True, "message": "User deleted successfully"}
+    else:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot delete user")
 
 # ------ Health Check Endpoint ------
 
 @app.get("/health")
 def health_check():
     return {"status": "healthy", "service": "cortesia-api"}
+
+# ------ Static File Routes ------
+
+@app.get("/static/{filename}")
+def serve_static(filename: str):
+    """Serve static files"""
+    file_path = f"misc/{filename}"
+    if os.path.exists(file_path):
+        return FileResponse(file_path)
+    raise HTTPException(status_code=404, detail="File not found")
+
+@app.get("/", response_class=HTMLResponse)
+def main_page():
+    """Serve the main application page"""
+    try:
+        with open("frontend/index.html", "r", encoding="utf-8") as file:
+            return HTMLResponse(content=file.read(), status_code=200)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="Main page not found")
+
+@app.get("/app.js")
+def serve_app_js():
+    """Serve the main application JavaScript"""
+    try:
+        return FileResponse("frontend/app.js", media_type="application/javascript")
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="App JavaScript not found")
 
 # ------ Endpoints básicos para el formulario ------
 
@@ -145,7 +305,7 @@ def listar_todos_vehiculos(db: Session = Depends(get_db)):
     return vehiculos
 
 @app.post("/vehiculos", response_model=VehiculoOut, status_code=201)
-def crear_vehiculo(dto: VehiculoIn, db: Session = Depends(get_db)):
+def crear_vehiculo(dto: VehiculoIn, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
     vehiculo = crud.crear_vehiculo(db, dto)
     return VehiculoOut(
         id_vehiculo=vehiculo.id_vehiculo,
@@ -187,7 +347,7 @@ def crear_cliente(dto: ClienteIn, db: Session = Depends(get_db)):
     return ClienteOut(id_cliente=cli.id_cliente, **dto.model_dump())
 
 @app.post("/contratos", response_model=ContratoOut, status_code=201)
-def crear_contrato(dto: ContratoCreate, db: Session = Depends(get_db)):
+def crear_contrato(dto: ContratoCreate, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
     c = crud.crear_contrato(db, dto)
     return ContratoOut(
         id_contrato=c.id_contrato,

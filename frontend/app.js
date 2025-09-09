@@ -1,5 +1,221 @@
 // Configuration
-const API_BASE = window.location.origin + '/api';
+const API_BASE = '/api';
+
+// Authentication check - redirect to login if not authenticated
+async function checkAuth() {
+    try {
+        const response = await fetch('/api/auth/me', {
+            method: 'GET',
+            credentials: 'include'
+        });
+        
+        if (!response.ok) {
+            // Not authenticated, redirect to login
+            window.location.href = '/static/login.html';
+            return false;
+        }
+        
+        const userData = await response.json();
+        console.log('User authenticated:', userData.username);
+        
+        // Store user data globally for use in the app
+        window.currentUser = userData;
+        
+        // Add logout functionality if it doesn't exist
+        addLogoutButton();
+        
+        // Initialize the main application after successful authentication
+        initializeApplication();
+        
+        return true;
+        
+    } catch (error) {
+        console.error('Authentication check failed:', error);
+        window.location.href = '/static/login.html';
+        return false;
+    }
+}
+
+// Wait for DOM to load before checking authentication
+document.addEventListener('DOMContentLoaded', function() {
+    // Show loading screen
+    showLoadingScreen();
+    
+    // Add a small delay to prevent flashing
+    setTimeout(() => {
+        checkAuth().then(authenticated => {
+            if (authenticated) {
+                hideLoadingScreen();
+            }
+        });
+    }, 100);
+});
+
+// Initialize main application after authentication
+function initializeApplication() {
+    console.log('🚀 [SYSTEM START] Initializing authenticated Cortesía Vehicle Management System');
+    console.log('   ↳ Timestamp:', new Date().toLocaleString());
+    console.log('   ↳ API Base URL:', API_BASE);
+    console.log('   ↳ User:', window.currentUser?.username);
+    console.log('   ↳ Setting up event listeners...');
+    
+    // Check if buttons exist
+    const btnNuevoContrato = document.getElementById('btnNuevoContrato');
+    const btnNuevoVehiculo = document.getElementById('btnNuevoVehiculo');
+    const btnVerVehiculos = document.getElementById('btnVerVehiculos');
+    const btnVerContratos = document.getElementById('btnVerContratos');
+    
+    console.log('🔍 [BUTTON CHECK] Button elements found:', {
+        btnNuevoContrato: !!btnNuevoContrato,
+        btnNuevoVehiculo: !!btnNuevoVehiculo,
+        btnVerVehiculos: !!btnVerVehiculos,
+        btnVerContratos: !!btnVerContratos
+    });
+    
+    // Button event listeners
+    if (btnNuevoContrato) {
+        btnNuevoContrato.addEventListener('click', function(e) {
+            console.log('🟢 [BUTTON CLICK] Nuevo Contrato - User clicked "New Contract" button');
+            console.log('   ↳ Timestamp:', new Date().toLocaleString());
+            console.log('   ↳ Current view:', currentView);
+            e.preventDefault();
+            showNewContractForm();
+        });
+    }
+    
+    if (btnNuevoVehiculo) {
+        btnNuevoVehiculo.addEventListener('click', function(e) {
+            console.log('🔵 [BUTTON CLICK] Nuevo Vehículo - User clicked "Register Vehicle" button');
+            console.log('   ↳ Timestamp:', new Date().toLocaleString());
+            console.log('   ↳ Current view:', currentView);
+            e.preventDefault();
+            showNewVehicleForm();
+        });
+    }
+    
+    if (btnVerVehiculos) {
+        btnVerVehiculos.addEventListener('click', function(e) {
+            console.log('🟣 [BUTTON CLICK] Ver Vehículos - User clicked "View Vehicles" button');
+            console.log('   ↳ Timestamp:', new Date().toLocaleString());
+            console.log('   ↳ Current view:', currentView);
+            e.preventDefault();
+            showVehiclesDashboard();
+        });
+    }
+    
+    if (btnVerContratos) {
+        btnVerContratos.addEventListener('click', function(e) {
+            console.log('⚫ [BUTTON CLICK] Ver Contratos - User clicked "View Active Contracts" button');
+            console.log('   ↳ Timestamp:', new Date().toLocaleString());
+            console.log('   ↳ Current view:', currentView);
+            e.preventDefault();
+            showActiveContracts();
+        });
+    }
+    
+    const closeNotification = document.getElementById('closeNotification');
+    if (closeNotification) {
+        closeNotification.addEventListener('click', function(e) {
+            console.log('❌ [BUTTON CLICK] Close Notification - User closed notification modal');
+            console.log('   ↳ Timestamp:', new Date().toLocaleString());
+            hideNotification();
+        });
+    }
+    
+    // Load initial data only after authentication
+    console.log('📊 [DATA INIT] Loading initial data for authenticated user...');
+    loadInitialData();
+    
+    console.log('✅ [SYSTEM READY] Application initialized successfully - Ready for user interaction');
+}
+
+function showLoadingScreen() {
+    const loadingDiv = document.createElement('div');
+    loadingDiv.id = 'auth-loading';
+    loadingDiv.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        font-family: 'Inter', sans-serif;
+    `;
+    loadingDiv.innerHTML = `
+        <div style="text-align: center;">
+            <div style="width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #00FFCC; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 20px;"></div>
+            <p style="color: #333; font-size: 16px;">Verificando autenticación...</p>
+        </div>
+        <style>
+            @keyframes spin {
+                0% { transform: rotate(0deg); }
+                100% { transform: rotate(360deg); }
+            }
+        </style>
+    `;
+    document.body.appendChild(loadingDiv);
+}
+
+function hideLoadingScreen() {
+    const loadingDiv = document.getElementById('auth-loading');
+    if (loadingDiv) {
+        loadingDiv.remove();
+    }
+}
+
+function addLogoutButton() {
+    // Check if logout button already exists
+    if (document.getElementById('logoutButton')) return;
+    
+    // Find the header container
+    const headerContainer = document.querySelector('header .container');
+    if (!headerContainer) return;
+    
+    // Create logout container for the top bar
+    const logoutContainer = document.createElement('div');
+    logoutContainer.className = 'absolute top-4 right-4 flex items-center space-x-3';
+    
+    // User info display
+    const userInfo = document.createElement('span');
+    userInfo.className = 'text-white text-sm typography-body flex items-center';
+    userInfo.innerHTML = `<i class="fas fa-user mr-2"></i>${window.currentUser ? window.currentUser.username : ''}`;
+    
+    // Logout button with white background and black text
+    const logoutButton = document.createElement('button');
+    logoutButton.id = 'logoutButton';
+    logoutButton.innerHTML = '<i class="fas fa-sign-out-alt mr-2"></i>Cerrar Sesión';
+    logoutButton.className = 'bg-white hover:bg-gray-100 text-black px-4 py-2 rounded typography-cta text-sm border border-gray-300 transition-colors duration-200';
+    logoutButton.onclick = logout;
+    
+    // Append elements
+    logoutContainer.appendChild(userInfo);
+    logoutContainer.appendChild(logoutButton);
+    
+    // Make header container relative for absolute positioning
+    headerContainer.style.position = 'relative';
+    headerContainer.appendChild(logoutContainer);
+}
+
+async function logout() {
+    try {
+        await fetch('/api/auth/logout', {
+            method: 'POST',
+            credentials: 'include'
+        });
+        
+        // Redirect to login page
+        window.location.href = '/static/login.html';
+        
+    } catch (error) {
+        console.error('Logout error:', error);
+        // Still redirect to login even if logout fails
+        window.location.href = '/static/login.html';
+    }
+}
 
 // Global state
 let currentView = 'welcome';
@@ -48,7 +264,10 @@ function handleCancelButton(buttonType) {
 async function fetchData(endpoint) {
     console.log(`🌐 [API REQUEST] GET ${endpoint}`);
     try {
-        const response = await fetch(`${API_BASE}${endpoint}`);
+        const response = await fetch(`${API_BASE}${endpoint}`, {
+            method: 'GET',
+            credentials: 'include'
+        });
         if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
         const data = await response.json();
         console.log(`   ✅ GET ${endpoint} - Success:`, data.length ? `${data.length} records` : 'Data received');
@@ -68,6 +287,7 @@ async function postData(endpoint, data) {
             headers: {
                 'Content-Type': 'application/json',
             },
+            credentials: 'include',
             body: JSON.stringify(data)
         });
         
@@ -577,7 +797,11 @@ function showWelcome() {
     console.log('   ↳ Timestamp:', new Date().toLocaleString());
     currentView = 'welcome';
     document.getElementById('contentArea').innerHTML = renderWelcomeContent();
-    loadInitialData(); // Refresh stats
+    // Only load initial data once per session to avoid loops
+    if (!window.initialDataLoaded) {
+        loadInitialData();
+        window.initialDataLoaded = true;
+    }
 }
 
 function showNewContractForm() {
@@ -1450,82 +1674,6 @@ function rescheduleContract(contractId, currentEndDate) {
 
     document.body.insertAdjacentHTML('beforeend', modalContent);
 }
-
-document.addEventListener('DOMContentLoaded', function() {
-    console.log('🚀 [SYSTEM START] DOM Content Loaded - Initializing Cortesía Vehicle Management System');
-    console.log('   ↳ Timestamp:', new Date().toLocaleString());
-    console.log('   ↳ API Base URL:', API_BASE);
-    console.log('   ↳ Setting up event listeners...');
-    
-    // Check if buttons exist
-    const btnNuevoContrato = document.getElementById('btnNuevoContrato');
-    const btnNuevoVehiculo = document.getElementById('btnNuevoVehiculo');
-    const btnVerVehiculos = document.getElementById('btnVerVehiculos');
-    const btnVerContratos = document.getElementById('btnVerContratos');
-    
-    console.log('🔍 [BUTTON CHECK] Button elements found:', {
-        btnNuevoContrato: !!btnNuevoContrato,
-        btnNuevoVehiculo: !!btnNuevoVehiculo,
-        btnVerVehiculos: !!btnVerVehiculos,
-        btnVerContratos: !!btnVerContratos
-    });
-    
-    // Button event listeners
-    if (btnNuevoContrato) {
-        btnNuevoContrato.addEventListener('click', function(e) {
-            console.log('🟢 [BUTTON CLICK] Nuevo Contrato - User clicked "New Contract" button');
-            console.log('   ↳ Timestamp:', new Date().toLocaleString());
-            console.log('   ↳ Current view:', currentView);
-            e.preventDefault();
-            showNewContractForm();
-        });
-    }
-    
-    if (btnNuevoVehiculo) {
-        btnNuevoVehiculo.addEventListener('click', function(e) {
-            console.log('🔵 [BUTTON CLICK] Nuevo Vehículo - User clicked "Register Vehicle" button');
-            console.log('   ↳ Timestamp:', new Date().toLocaleString());
-            console.log('   ↳ Current view:', currentView);
-            e.preventDefault();
-            showNewVehicleForm();
-        });
-    }
-    
-    if (btnVerVehiculos) {
-        btnVerVehiculos.addEventListener('click', function(e) {
-            console.log('🟣 [BUTTON CLICK] Ver Vehículos - User clicked "View Vehicles" button');
-            console.log('   ↳ Timestamp:', new Date().toLocaleString());
-            console.log('   ↳ Current view:', currentView);
-            e.preventDefault();
-            showVehiclesDashboard();
-        });
-    }
-    
-    if (btnVerContratos) {
-        btnVerContratos.addEventListener('click', function(e) {
-            console.log('⚫ [BUTTON CLICK] Ver Contratos - User clicked "View Active Contracts" button');
-            console.log('   ↳ Timestamp:', new Date().toLocaleString());
-            console.log('   ↳ Current view:', currentView);
-            e.preventDefault();
-            showActiveContracts();
-        });
-    }
-    
-    const closeNotification = document.getElementById('closeNotification');
-    if (closeNotification) {
-        closeNotification.addEventListener('click', function(e) {
-            console.log('❌ [BUTTON CLICK] Close Notification - User closed notification modal');
-            console.log('   ↳ Timestamp:', new Date().toLocaleString());
-            hideNotification();
-        });
-    }
-    
-    // Load initial data
-    console.log('📊 [DATA INIT] Loading initial data...');
-    loadInitialData();
-    
-    console.log('✅ [SYSTEM READY] Application initialized successfully - Ready for user interaction');
-});
 
 // ========================================
 // PDF CONTRACT GENERATION FUNCTIONS

@@ -1,5 +1,5 @@
-from pydantic import BaseModel, Field, field_validator
-from datetime import date
+from pydantic import BaseModel, Field, field_validator, EmailStr
+from datetime import date, datetime
 import re
 
 MATRICULA_RE = re.compile(r"^[0-9]{4}[A-Z]{3}$")
@@ -89,3 +89,48 @@ class ContratoImagenUpload(BaseModel):
         if v not in ["antes", "despues", "danos", "general"]:
             raise ValueError("tipo_imagen debe ser: antes, despues, danos, general")
         return v
+
+# --------- Authentication Schemas ----------
+class LoginRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=50)
+    password: str = Field(..., min_length=6)
+
+class LoginResponse(BaseModel):
+    success: bool
+    message: str
+    token: str | None = None
+    user: dict | None = None
+
+class UserCreate(BaseModel):
+    username: str = Field(..., min_length=3, max_length=50)
+    email: EmailStr
+    password: str = Field(..., min_length=6)
+    nombre: str = Field(..., min_length=1, max_length=100)
+    apellido: str | None = Field(None, max_length=100)
+    rol: str = Field("user", pattern="^(admin|user)$")
+
+class UserOut(BaseModel):
+    id_usuario: int
+    username: str
+    email: str
+    nombre: str
+    apellido: str | None
+    rol: str
+    activo: bool
+    ultimo_login: datetime | None
+    creado_en: datetime
+
+class UserUpdate(BaseModel):
+    email: EmailStr | None = None
+    nombre: str | None = Field(None, min_length=1, max_length=100)
+    apellido: str | None = Field(None, max_length=100)
+    rol: str | None = Field(None, pattern="^(admin|user)$")
+    activo: bool | None = None
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(..., min_length=6)
+    new_password: str = Field(..., min_length=6)
+
+class SessionInfo(BaseModel):
+    user: UserOut
+    expires_at: datetime

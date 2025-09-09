@@ -1,8 +1,9 @@
 from sqlalchemy import (
     BigInteger, Boolean, CheckConstraint, Column, Date, Enum, ForeignKey,
-    Integer, Text, UniqueConstraint, TIMESTAMP, text
+    Integer, Text, UniqueConstraint, TIMESTAMP, text, String, DateTime
 )
 from sqlalchemy.orm import relationship, Mapped, mapped_column
+from datetime import datetime
 
 # Handle both relative and absolute imports
 try:
@@ -119,3 +120,33 @@ class ContratoImagen(Base):
     )
 
     contrato = relationship("Contrato")
+
+class Usuario(Base):
+    __tablename__ = "usuarios"
+    id_usuario:     Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    username:       Mapped[str] = mapped_column(String(50), nullable=False, unique=True)
+    email:          Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    password_hash:  Mapped[str] = mapped_column(String(255), nullable=False)
+    nombre:         Mapped[str] = mapped_column(String(100), nullable=False)
+    apellido:       Mapped[str | None] = mapped_column(String(100))
+    rol:            Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'user'"))
+    activo:         Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    ultimo_login:   Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    creado_en:      Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
+    actualizado_en: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
+
+    __table_args__ = (
+        CheckConstraint("rol in ('admin','user')", name="chk_usuario_rol"),
+    )
+
+class Sesion(Base):
+    __tablename__ = "sesiones"
+    id_sesion:  Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id_usuario: Mapped[int] = mapped_column(ForeignKey("usuarios.id_usuario", ondelete="CASCADE"), nullable=False)
+    token:      Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    expira_en:  Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)
+    creado_en:  Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=text("now()"))
+    ip_address: Mapped[str | None] = mapped_column(Text)
+    user_agent: Mapped[str | None] = mapped_column(Text)
+
+    usuario = relationship("Usuario")
