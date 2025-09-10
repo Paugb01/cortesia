@@ -168,36 +168,38 @@ function hideLoadingScreen() {
 }
 
 function addLogoutButton() {
-    // Check if logout button already exists
-    if (document.getElementById('logoutButton')) return;
-    
-    // Find the header container
-    const headerContainer = document.querySelector('header .container');
-    if (!headerContainer) return;
-    
-    // Create logout container for the top bar
-    const logoutContainer = document.createElement('div');
-    logoutContainer.className = 'absolute top-4 right-4 flex items-center space-x-3';
-    
-    // User info display
-    const userInfo = document.createElement('span');
-    userInfo.className = 'text-white text-sm typography-body flex items-center';
-    userInfo.innerHTML = `<i class="fas fa-user mr-2"></i>${window.currentUser ? window.currentUser.username : ''}`;
-    
-    // Logout button with white background and black text
+    // prevent duplicates
+    const existing = document.getElementById('logoutButton');
+    if (existing) return;
+
+    const headerControls = document.getElementById('headerControls');
+    if (!headerControls) return; // header not present
+
+    // container (keeps layout flexible)
+    const container = document.createElement('div');
+    container.className = 'header-controls';
+
+    // user info (icon + username, username hidden on small screens via CSS)
+    const userInfo = document.createElement('div');
+    userInfo.className = 'user-info';
+    userInfo.style.color = '#fff';
+    userInfo.style.fontWeight = '600';
+    userInfo.style.display = 'flex';
+    userInfo.style.alignItems = 'center';
+    userInfo.innerHTML = `<i class="fas fa-user" style="margin-right:8px;"></i><span class="username">${window.currentUser ? window.currentUser.username : ''}</span>`;
+
+    // logout button (white bg, black text, paper-plane icon)
     const logoutButton = document.createElement('button');
     logoutButton.id = 'logoutButton';
-    logoutButton.innerHTML = '<i class="fas fa-sign-out-alt mr-2"></i>Cerrar Sesión';
-    logoutButton.className = 'bg-white hover:bg-gray-100 text-black px-4 py-2 rounded typography-cta text-sm border border-gray-300 transition-colors duration-200';
-    logoutButton.onclick = logout;
-    
-    // Append elements
-    logoutContainer.appendChild(userInfo);
-    logoutContainer.appendChild(logoutButton);
-    
-    // Make header container relative for absolute positioning
-    headerContainer.style.position = 'relative';
-    headerContainer.appendChild(logoutContainer);
+    logoutButton.className = 'btn-logout';
+    logoutButton.innerHTML = `<i class="fas fa-sign-out" aria-hidden="true"></i> <span class="logout-text">Cerrar Sesión</span>`;
+
+    logoutButton.addEventListener('click', logout);
+
+    container.appendChild(userInfo);
+    container.appendChild(logoutButton);
+
+    headerControls.appendChild(container);
 }
 
 async function logout() {
