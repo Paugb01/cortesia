@@ -1,7 +1,7 @@
 services:
   db:
     image: postgres:15-alpine
-    container_name: cortesia-db
+    container_name: cortesia-db-moll
     environment:
       POSTGRES_DB: cortesia
       POSTGRES_USER: cortesia_user
@@ -11,7 +11,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
     ports:
-      - "5432:5432"
+      - "5431:5432"
     networks:
       - cortesia-network
     healthcheck:
@@ -26,7 +26,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: cortesia-api
+    container_name: cortesia-api-moll
     environment:
       - DATABASE_URL=postgresql://cortesia_user:cortesia_password@db:5432/cortesia
       - ALLOWED_ORIGINS=http://localhost,http://localhost:80,http://127.0.0.1
@@ -35,7 +35,7 @@ services:
       - signatures_data:/var/signatures
       - contract_images:/var/contract_images
     ports:
-      - "8000:8000"
+      - "8001:8000"
     networks:
       - cortesia-network
     depends_on:
@@ -53,9 +53,9 @@ services:
     build:
       context: ./nginx
       dockerfile: Dockerfile
-    container_name: cortesia-web
+    container_name: cortesia-web-moll
     ports:
-      - "80:80"
+      - "81:80"
     volumes:
       - ./frontend:/usr/share/nginx/html/static:ro
     networks:
